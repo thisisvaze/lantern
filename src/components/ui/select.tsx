@@ -9,20 +9,24 @@ const SelectValue = SelectPrimitive.Value
 
 const SelectTrigger = React.forwardRef<
   React.ComponentRef<typeof SelectPrimitive.Trigger>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger> & { size?: 'default' | 'sm' }
+  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger> & { size?: 'default' | 'sm' | 'icon' }
 >(({ className, children, size = 'default', ...props }, ref) => (
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
       'inline-flex items-center justify-between gap-2 rounded-[3px] border border-border bg-card text-foreground cursor-pointer transition-colors hover:bg-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1 whitespace-nowrap',
-      size === 'sm' ? 'h-[26px] px-2 text-[12px] font-medium bg-secondary border-transparent hover:border-border' : 'h-[31px] px-2.5 text-[12.5px]',
+      size === 'icon'
+        ? 'h-[22px] px-1 gap-0.5 bg-transparent border-transparent hover:border-border'
+        : size === 'sm'
+          ? 'h-[26px] px-2 text-[12px] font-medium bg-secondary border-transparent hover:border-border'
+          : 'h-[31px] px-2.5 text-[12.5px]',
       className,
     )}
     {...props}
   >
     {children}
     <SelectPrimitive.Icon asChild>
-      <ChevronDown className="h-3.5 w-3.5 opacity-60 shrink-0" />
+      <ChevronDown className={cn('opacity-55 shrink-0', size === 'icon' ? 'h-2.5 w-2.5' : 'h-3.5 w-3.5')} />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 ))

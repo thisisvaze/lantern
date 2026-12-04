@@ -538,7 +538,7 @@ export function TransactionsTab({
   )
 }
 
-function ShareCell({
+export function ShareCell({
   tx,
   open,
   onOpenChange,

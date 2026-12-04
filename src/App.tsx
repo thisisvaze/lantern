@@ -653,6 +653,9 @@ export default function App() {
             onChange={handleSpendingChange}
             onSelectYear={handleSelectYear}
             onJumpTx={handleJumpTx}
+            onRecategorize={handleRecategorize}
+            onToggleBiz={handleToggleBiz}
+            onSetShare={handleSetShare}
           />
         )}
 

@@ -3,11 +3,14 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, X } from 'lucide-react'
 import type { FinancePayload, Transaction, TxFilterJump, YearFilter } from '../types'
 import { dayLabel, fmtCompact, fmtMoney, monthLabel, monthYearLabel } from '../format'
 import { CategoryBadge, CategoryIcon, getCategoryColor, MerchantMark } from './Icons'
+import { ShareCell } from './TransactionsTab'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Toggle } from '@/components/ui/toggle'
 
 export type SpendingView = 'list' | 'table'
 
@@ -28,6 +31,9 @@ interface Props {
   onChange: (next: SpendingState) => void
   onSelectYear: (year: YearFilter) => void
   onJumpTx: (filter: TxFilterJump) => void
+  onRecategorize: (merchant: string, txId: string, category: string, applyToMerchant: boolean) => void
+  onToggleBiz: (txId: string) => void
+  onSetShare: (txId: string, share: number | null) => void
 }
 
 /** The year on screen and, when there is enough data, the year before it cut at the same day. */
@@ -71,7 +77,18 @@ function onActivateKey(fn: () => void) {
   }
 }
 
-export function SpendingTab({ data, year, txns, state, onChange, onSelectYear, onJumpTx }: Props) {
+export function SpendingTab({
+  data,
+  year,
+  txns,
+  state,
+  onChange,
+  onSelectYear,
+  onJumpTx,
+  onRecategorize,
+  onToggleBiz,
+  onSetShare,
+}: Props) {
   const { view } = state
   const activeCategory =
     state.category && data.categories.includes(state.category) ? state.category : null
@@ -199,12 +216,17 @@ export function SpendingTab({ data, year, txns, state, onChange, onSelectYear, o
         <TopMerchants
           year={year}
           txns={activeCategory ? monthTxns.filter((t) => t.category === activeCategory) : monthTxns}
+          categories={data.categories}
+          business={data.business}
           activeCategory={activeCategory}
           activeMerchant={activeMerchant}
           activeMonth={activeMonth}
           onPickMerchant={pickMerchant}
           onSelectMonth={selectMonth}
           onJumpTx={onJumpTx}
+          onRecategorize={onRecategorize}
+          onToggleBiz={onToggleBiz}
+          onSetShare={onSetShare}
         />
       </section>
     </>
@@ -775,29 +797,41 @@ const TX_PREVIEW = 15
 function TopMerchants({
   year,
   txns,
+  categories,
+  business,
   activeCategory,
   activeMerchant,
   activeMonth,
   onPickMerchant,
   onSelectMonth,
   onJumpTx,
+  onRecategorize,
+  onToggleBiz,
+  onSetShare,
 }: {
   year: YearFilter
   txns: Transaction[]
+  categories: string[]
+  business: FinancePayload['business']
   activeCategory: string | null
   activeMerchant: string | null
   activeMonth: string | null
   onPickMerchant: (merchant: string | null) => void
   onSelectMonth: (month: string | null) => void
   onJumpTx: (filter: TxFilterJump) => void
+  onRecategorize: (merchant: string, txId: string, category: string, applyToMerchant: boolean) => void
+  onToggleBiz: (txId: string) => void
+  onSetShare: (txId: string, share: number | null) => void
 }) {
   const [mode, setMode] = useState<'txns' | 'merchants'>('txns')
   const [showAll, setShowAll] = useState(false)
+  const [openShareId, setOpenShareId] = useState<string | null>(null)
 
   const hasFilter = Boolean(activeCategory || activeMonth)
 
   useEffect(() => {
     setShowAll(false)
+    setOpenShareId(null)
   }, [activeCategory, activeMerchant, activeMonth, mode])
 
   useEffect(() => {
@@ -839,12 +873,6 @@ function TopMerchants({
   if (showTxns) {
     const visible = showAll ? filteredTxns : filteredTxns.slice(0, TX_PREVIEW)
     const hidden = filteredTxns.length - visible.length
-    const openAll = () =>
-      onJumpTx({
-        category: activeCategory || undefined,
-        merchant: activeMerchant || undefined,
-        month: activeMonth || undefined,
-      })
 
     return (
       <Card>
@@ -912,33 +940,27 @@ function TopMerchants({
             {visible.map((t) => {
               const detail =
                 t.itemDetail || (t.raw.toLowerCase() !== t.merchant.toLowerCase() ? t.raw : null)
-              const shareLabel =
-                t.share !== undefined
-                  ? Math.abs(t.share - 1 / 3) < 0.002
-                    ? '1/3'
-                    : `${Math.round(t.share * 100)}%`
-                  : null
 
               return (
                 <div
                   key={t.id}
-                  className="flex items-start justify-between gap-3 px-[18px] py-2.5"
+                  className="group flex items-start justify-between gap-2 px-[18px] py-2.5 hover:bg-[var(--hover)] transition-colors"
                 >
-                  <div className="flex items-start gap-2.5 min-w-0">
+                  <div className="flex items-start gap-2.5 min-w-0 flex-1">
                     {!activeMerchant && (
                       <div className="mt-0.5 shrink-0">
                         <MerchantMark merchant={t.merchant} category={t.category} size={22} />
                       </div>
                     )}
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 min-w-0">
                         {!activeMerchant && (
                           <span className="font-semibold text-[13px] text-foreground truncate">
                             {t.merchant}
                           </span>
                         )}
                         <span
-                          className={`num whitespace-nowrap ${
+                          className={`num whitespace-nowrap shrink-0 ${
                             activeMerchant
                               ? 'font-semibold text-[12.5px] text-foreground'
                               : 'text-[11.5px] text-muted-foreground'
@@ -946,27 +968,84 @@ function TopMerchants({
                         >
                           {dayLabel(t.date, year === 'all')}
                         </span>
-                        <span className="text-[11.5px] text-muted-foreground truncate">
-                          · {t.account}
-                        </span>
+                        {activeMerchant && (
+                          <span className="text-[11.5px] text-muted-foreground truncate">
+                            · {t.account}
+                          </span>
+                        )}
                         {t.foreign && (
-                          <Badge variant="secondary" className="num">
+                          <Badge variant="secondary" className="num shrink-0">
                             {t.foreign}
                           </Badge>
                         )}
-                        {t.tag && <Badge variant="secondary">{t.tag}</Badge>}
-                        {shareLabel && <Badge variant="secondary">{shareLabel}</Badge>}
+                        {t.tag && <Badge variant="secondary" className="shrink-0">{t.tag}</Badge>}
                       </div>
-                      {detail && (
+                      {!activeMerchant ? (
                         <div className="text-[11.5px] text-muted-foreground truncate mt-0.5">
-                          {detail}
+                          {t.account}
+                          {detail ? ` · ${detail}` : ''}
                         </div>
+                      ) : (
+                        detail && (
+                          <div className="text-[11.5px] text-muted-foreground truncate mt-0.5">
+                            {detail}
+                          </div>
+                        )
                       )}
                     </div>
                   </div>
-                  <span className={`font-[680] text-[13px] num shrink-0 ${t.amount < 0 ? 'green' : ''}`}>
-                    {fmtMoney(t.amount, 2)}
-                  </span>
+
+                  <div className="flex items-start gap-1 shrink-0">
+                    {business.enabled && (
+                      <Toggle
+                        variant="success"
+                        size="xs"
+                        pressed={t.biz}
+                        onPressedChange={() => onToggleBiz(t.id)}
+                        className={t.biz ? '' : 'hidden group-hover:inline-flex'}
+                        aria-label={`Toggle ${business.label} for ${t.merchant}`}
+                      >
+                        {business.label}
+                      </Toggle>
+                    )}
+                    <Select
+                      value={t.category}
+                      onValueChange={(val) => onRecategorize(t.merchant, t.id, val, true)}
+                    >
+                      <SelectTrigger
+                        size="icon"
+                        aria-label={`Category: ${t.category}`}
+                        title={`Category: ${t.category}`}
+                      >
+                        <CategoryIcon category={t.category} size={14} colored />
+                      </SelectTrigger>
+                      <SelectContent align="end">
+                        {categories.map((c) => (
+                          <SelectItem key={c} value={c}>
+                            <span className="inline-flex items-center gap-1.5">
+                              <CategoryIcon category={c} size={13} colored />
+                              <span>{c}</span>
+                            </span>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <div
+                      className={`text-right font-[680] text-[13px] num min-w-[78px] ${
+                        t.amount < 0 ? 'green' : ''
+                      }`}
+                    >
+                      <ShareCell
+                        tx={t}
+                        open={openShareId === t.id}
+                        onOpenChange={(isOpen) => setOpenShareId(isOpen ? t.id : null)}
+                        onSetShare={(share) => {
+                          onSetShare(t.id, share)
+                          setOpenShareId(null)
+                        }}
+                      />
+                    </div>
+                  </div>
                 </div>
               )
             })}
@@ -980,12 +1059,6 @@ function TopMerchants({
                 Show {hidden} more
               </button>
             )}
-
-            <div className="px-[18px] py-2 flex justify-end">
-              <Button variant="link" className="text-[12px]" onClick={openAll}>
-                Edit in Transactions →
-              </Button>
-            </div>
           </div>
         )}
       </Card>
