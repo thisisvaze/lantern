@@ -211,6 +211,27 @@ export function financeApiPlugin(): Plugin {
                   }
                 }
               }
+              if (patch.txShares) {
+                const sOv = (cache.settings.txShares || {}) as Record<string, number>
+                for (const tx of cache.transactions || []) {
+                  const base = tx.baseSpend ?? tx.spend ?? tx.amount
+                  if (tx.returned || base <= 0) continue
+                  if (Object.prototype.hasOwnProperty.call(sOv, tx.id)) {
+                    const share = Math.max(0, Math.min(1, Number(sOv[tx.id])))
+                    if (!Number.isNaN(share) && share < 0.9999) {
+                      tx.baseSpend = base
+                      tx.share = share
+                      tx.spend = Math.round(base * share * 100) / 100
+                      continue
+                    }
+                  }
+                  if (tx.baseSpend !== undefined) {
+                    tx.spend = tx.baseSpend
+                    delete tx.baseSpend
+                    delete tx.share
+                  }
+                }
+              }
               writeAtomic(CACHE_PATH, JSON.stringify(cache))
               res.end(JSON.stringify({ ok: true, settings: cache.settings }))
               return

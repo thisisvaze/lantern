@@ -166,7 +166,9 @@ class Returns(unittest.TestCase):
             "2026-06-01,CAFE,-1.50\n"
         )
         p = build_payload(make_data(csv_source(), {"s/a.csv": rows}))
-        returned = {(t["merchant"], t["amount"]) for t in p["transactions"] if t.get("returned")}
+        returned = {
+            (t["merchant"], t["amount"]) for t in p["transactions"] if t.get("returned")
+        }
         # Exact refund pairs; the three-part one needs receipt item names, which plain CSVs lack
         self.assertEqual(returned, {("Shoe Shop", 80.0), ("Shoe Shop", -80.0)})
         self.assertEqual(p["returnsPaired"], 1)
@@ -174,8 +176,55 @@ class Returns(unittest.TestCase):
         for t in p["transactions"]:
             spend[t["merchant"]] = round(spend.get(t["merchant"], 0) + t["spend"], 2)
         # Leftover refunds fold into their purchase; one with no purchase isn't spending at all
-        self.assertEqual(spend, {"Big Box Store": 0.0, "Shoe Shop": 0.0, "CAFE": 3.0, "Old Shop": 0.0})
+        self.assertEqual(
+            spend,
+            {"Big Box Store": 0.0, "Shoe Shop": 0.0, "CAFE": 3.0, "Old Shop": 0.0},
+        )
         self.assertFalse([t for t in p["transactions"] if t["spend"] < 0])
+
+
+class Shares(unittest.TestCase):
+    def test_manual_shares_reduce_spend_after_refunds(self):
+        rows = (
+            "date,description,amount\n"
+            "2026-05-01,GROUP DINNER,200.00\n"
+            "2026-05-02,FRIEND TICKET,120.00\n"
+            "2026-05-03,SHARED HOTEL,300.00\n"
+            "2026-05-06,SHARED HOTEL,-60.00\n"
+        )
+        d = make_data(csv_source(), {"s/a.csv": rows})
+        first = build_payload(d)
+        by_m = {
+            t["merchant"]: t["id"] for t in first["transactions"] if t["amount"] > 0
+        }
+
+        state = d / ".lantern"
+        state.mkdir(parents=True, exist_ok=True)
+        (state / "settings.json").write_text(
+            json.dumps(
+                {
+                    "txShares": {
+                        by_m["Group Dinner"]: 0.25,
+                        by_m["Friend Ticket"]: 0,
+                        by_m["Shared Hotel"]: 0.5,
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        p = build_payload(d)
+        tx = {t["merchant"]: t for t in p["transactions"] if t["amount"] > 0}
+        self.assertEqual(tx["Group Dinner"]["amount"], 200.0)
+        self.assertEqual(tx["Group Dinner"]["baseSpend"], 200.0)
+        self.assertEqual(tx["Group Dinner"]["spend"], 50.0)
+        self.assertEqual(tx["Group Dinner"]["share"], 0.25)
+
+        self.assertEqual(tx["Friend Ticket"]["spend"], 0.0)
+        self.assertEqual(tx["Friend Ticket"]["share"], 0.0)
+
+        # Refund ($60) reduces $300 -> $240 first, then 50% share yields $120
+        self.assertEqual(tx["Shared Hotel"]["baseSpend"], 240.0)
+        self.assertEqual(tx["Shared Hotel"]["spend"], 120.0)
 
 
 class Demo(unittest.TestCase):

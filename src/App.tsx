@@ -463,6 +463,54 @@ export default function App() {
     [data, saveSettingsPatch],
   )
 
+  const handleSetShare = useCallback(
+    (txId: string, share: number | null) => {
+      if (!data) return
+      const cur = data.transactions.find((t) => t.id === txId)
+      if (!cur) return
+      const base = cur.baseSpend ?? cur.spend ?? cur.amount
+      if (cur.returned || base <= 0) return
+
+      const nextShares = { ...(data.settings.txShares || {}) }
+      const clamped = share === null ? null : Math.max(0, Math.min(1, share))
+      const cleared = clamped === null || clamped >= 0.9999
+      if (cleared) delete nextShares[txId]
+      else nextShares[txId] = clamped
+
+      const nextSpend = cleared ? base : Math.round(base * clamped * 100) / 100
+      const nextTxns = data.transactions.map((t) => {
+        if (t.id !== txId) return t
+        if (cleared) {
+          const { share: _s, baseSpend: _b, ...rest } = t
+          return { ...rest, spend: base }
+        }
+        return { ...t, baseSpend: base, share: clamped, spend: nextSpend }
+      })
+
+      setData({
+        ...data,
+        transactions: nextTxns,
+        settings: { ...data.settings, txShares: nextShares },
+      })
+      saveSettingsPatch({ txShares: nextShares })
+
+      if (cleared) {
+        toast(`Cleared split for ${cur.merchant}`)
+      } else if (clamped === 0) {
+        toast(`${cur.merchant} → 0% (reimbursed)`)
+      } else {
+        const label =
+          Math.abs(clamped - 1 / 3) < 0.002
+            ? '1/3'
+            : Math.abs(clamped - 2 / 3) < 0.002
+              ? '2/3'
+              : `${Math.round(clamped * 100)}%`
+        toast(`${cur.merchant} → ${label} (${fmtMoney(nextSpend, 2)})`)
+      }
+    },
+    [data, saveSettingsPatch],
+  )
+
   return (
     <TooltipProvider delayDuration={300}>
       <header className="topbar">
@@ -623,6 +671,7 @@ export default function App() {
             onChangeFilter={handleUpdateTxFilter}
             onRecategorize={handleRecategorize}
             onToggleBiz={handleToggleBiz}
+            onSetShare={handleSetShare}
           />
         )}
 

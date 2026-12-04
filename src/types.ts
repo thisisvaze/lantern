@@ -20,6 +20,10 @@ export interface Transaction {
   returned?: string | null
   /** This row's share of real spending: refunds folded into their purchase, returned pairs 0. */
   spend?: number
+  /** Your share of this charge when split with others (0 to 1). Omitted when 100% yours. */
+  share?: number
+  /** Pre-share spend (after refunds), kept so editing or clearing `share` stays exact. */
+  baseSpend?: number
   source: string
 }
 
@@ -111,6 +115,7 @@ export interface UserSettings {
   merchantCategories: Record<string, string>
   txCategories: Record<string, string>
   bizOverrides?: Record<string, boolean>
+  txShares?: Record<string, number>
   leakStatus: Record<string, LeakStatus>
   lifestyleTrim: Record<string, number>
   plan: PlanSettings

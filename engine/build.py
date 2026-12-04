@@ -97,6 +97,7 @@ def settings_payload(config: dict[str, Any], saved: dict[str, Any]) -> dict[str,
         "merchantCategories": {},
         "txCategories": {},
         "bizOverrides": {},
+        "txShares": {},
         "leakStatus": {},
         "lifestyleTrim": spending.get("lifestyleTrim") or {},
         "plan": config.get("plan") or {},
@@ -141,6 +142,21 @@ def build_payload(data_dir: Path, today: date | None = None) -> dict[str, Any]:
 
     returns_paired = returns.pair(all_txns, config)
     refund_stats = returns.apply_refunds(all_txns, config)
+
+    s_ov = settings.get("txShares") or {}
+    for t in all_txns:
+        raw_share = s_ov.get(t["id"])
+        if raw_share is None or t.get("returned") or t["spend"] <= 0:
+            continue
+        try:
+            share = float(raw_share)
+        except (TypeError, ValueError):
+            continue
+        share = max(0.0, min(1.0, share))
+        if share < 0.9999:
+            t["baseSpend"] = t["spend"]
+            t["share"] = share
+            t["spend"] = round(t["spend"] * share, 2)
 
     # Categories from a typo or an old override still show up in the UI, and `check` flags them
     unknown = sorted({t["category"] for t in all_txns} - set(categories))
