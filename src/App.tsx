@@ -79,6 +79,7 @@ function readRouteFromUrl(): RouteState {
   const tx: TxFilterJump = {
     query: params.get('q') || undefined,
     category: params.get('category') || undefined,
+    merchant: params.get('merchant') || undefined,
     account: params.get('account') || undefined,
     month: params.get('month') || undefined,
     scope,
@@ -88,9 +89,15 @@ function readRouteFromUrl(): RouteState {
     // A picked month without a year opens that month's year
     const focus = params.get('focus')
     const category = tx.category || (focus && focus !== 'ex-travel' ? focus : undefined)
+    const merchant = tx.merchant
     const month = tx.month && /^\d{4}-\d{2}$/.test(tx.month) ? tx.month : undefined
     if (!year && month) year = month.slice(0, 4)
-    return { tab, year, tx: { category, month }, view: params.get('view') === 'table' ? 'table' : undefined }
+    return {
+      tab,
+      year,
+      tx: { category, merchant, month },
+      view: params.get('view') === 'table' ? 'table' : undefined,
+    }
   }
   return { tab, year, tx }
 }
@@ -102,6 +109,7 @@ function buildUrl(route: RouteState, defaultYear: YearFilter, defaultTab: TabId)
   if (route.year && route.year !== defaultYear) params.set('year', route.year)
   if (tab === 'spending') {
     if (route.tx.category) params.set('category', route.tx.category)
+    if (route.tx.merchant) params.set('merchant', route.tx.merchant)
     if (route.tx.month) params.set('month', route.tx.month)
     if (route.view) params.set('view', route.view)
   }
@@ -314,7 +322,7 @@ export default function App() {
         {
           tab: 'spending',
           year,
-          tx: { category: next.category, month: next.month },
+          tx: { category: next.category, merchant: next.merchant, month: next.month },
           view: next.view === 'table' ? 'table' : undefined,
         },
         { replace: true },
@@ -583,7 +591,12 @@ export default function App() {
             data={spendData!}
             year={year}
             txns={spendTxns}
-            state={{ category: txFilter.category, month: txFilter.month, view: view || 'list' }}
+            state={{
+              category: txFilter.category,
+              merchant: txFilter.merchant,
+              month: txFilter.month,
+              view: view || 'list',
+            }}
             onChange={handleSpendingChange}
             onSelectYear={handleSelectYear}
             onJumpTx={handleJumpTx}

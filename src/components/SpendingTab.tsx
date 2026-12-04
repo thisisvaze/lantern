@@ -14,6 +14,7 @@ export type SpendingView = 'list' | 'table'
 export interface SpendingState {
   /** Filters the bars and merchants; the number on top stays whole. */
   category?: string
+  merchant?: string
   month?: string
   view: SpendingView
 }
@@ -74,14 +75,28 @@ export function SpendingTab({ data, year, txns, state, onChange, onSelectYear, o
   const activeCategory =
     state.category && data.categories.includes(state.category) ? state.category : null
 
+  const activeMerchant = useMemo(() => {
+    const m = state.merchant
+    if (!m) return null
+    return txns.some((t) => t.merchant === m && (!activeCategory || t.category === activeCategory)) ? m : null
+  }, [state.merchant, txns, activeCategory])
+
   const activeMonth = useMemo(() => {
     const m = state.month
     return m && txns.some((t) => t.month === m) ? m : null
   }, [state.month, txns])
 
   const update = (patch: Partial<SpendingState>) =>
-    onChange({ category: activeCategory || undefined, month: activeMonth || undefined, view, ...patch })
-  const pickCategory = (c: string | null) => update({ category: c || undefined })
+    onChange({
+      category: activeCategory || undefined,
+      merchant: activeMerchant || undefined,
+      month: activeMonth || undefined,
+      view,
+      ...patch,
+    })
+  const pickCategory = (c: string | null) =>
+    update({ category: c || undefined, ...(c ? { merchant: undefined } : {}) })
+  const pickMerchant = (m: string | null) => update({ merchant: m || undefined })
   const selectMonth = (m: string | null) => update({ month: m || undefined })
 
   // The list stays whole (it is the picker); the bars and merchants follow the pick.
@@ -158,8 +173,10 @@ export function SpendingTab({ data, year, txns, state, onChange, onSelectYear, o
         year={year}
         txns={txns}
         activeCategory={activeCategory}
+        activeMerchant={activeMerchant}
         activeMonth={activeMonth}
         onPickCategory={pickCategory}
+        onPickMerchant={pickMerchant}
         onSelectMonth={selectMonth}
         onJumpTx={onJumpTx}
       />
@@ -180,7 +197,10 @@ export function SpendingTab({ data, year, txns, state, onChange, onSelectYear, o
         />
         <TopMerchants
           txns={activeCategory ? monthTxns.filter((t) => t.category === activeCategory) : monthTxns}
+          activeCategory={activeCategory}
+          activeMerchant={activeMerchant}
           activeMonth={activeMonth}
+          onPickMerchant={pickMerchant}
           onJumpTx={onJumpTx}
         />
       </section>
@@ -252,22 +272,26 @@ function Hero({
   )
 }
 
-/* ---------- One chart: each month, narrowed to the picked category. ---------- */
+/* ---------- One chart: each month, narrowed to the picked category or merchant. ---------- */
 
 function MonthlyBars({
   year,
   txns,
   activeCategory,
+  activeMerchant,
   activeMonth,
   onPickCategory,
+  onPickMerchant,
   onSelectMonth,
   onJumpTx,
 }: {
   year: YearFilter
   txns: Transaction[]
   activeCategory: string | null
+  activeMerchant: string | null
   activeMonth: string | null
   onPickCategory: (category: string | null) => void
+  onPickMerchant: (merchant: string | null) => void
   onSelectMonth: (month: string | null) => void
   onJumpTx: (filter: TxFilterJump) => void
 }) {
@@ -278,6 +302,7 @@ function MonthlyBars({
     const byMonth = new Map<string, number>()
     for (const t of txns) {
       if (activeCategory && t.category !== activeCategory) continue
+      if (activeMerchant && t.merchant !== activeMerchant) continue
       byMonth.set(t.month, (byMonth.get(t.month) || 0) + t.amount)
     }
     const keys =
@@ -288,24 +313,46 @@ function MonthlyBars({
       const net = byMonth.get(ym) || 0
       return { ym, label: monthLabel(ym), net, total: Math.max(0, net) }
     })
-  }, [txns, year, activeCategory])
+  }, [txns, year, activeCategory, activeMerchant])
 
   const maxBar = Math.max(...series.map((b) => b.total), 1)
 
+  const merchantCategory = useMemo(() => {
+    if (!activeMerchant) return null
+    const counts = new Map<string, number>()
+    for (const t of txns) {
+      if (t.merchant !== activeMerchant) continue
+      if (activeCategory && t.category !== activeCategory) continue
+      counts.set(t.category, (counts.get(t.category) || 0) + Math.abs(t.amount))
+    }
+    let best: string | null = null
+    let bestAmt = -1
+    for (const [cat, amt] of counts) {
+      if (amt > bestAmt) {
+        best = cat
+        bestAmt = amt
+      }
+    }
+    return best
+  }, [txns, activeMerchant, activeCategory])
+
+  const tintCategory = activeCategory || merchantCategory
   const chartTint = useMemo(() => {
-    if (!activeCategory) return undefined
-    const color = getCategoryColor(activeCategory)
+    if (!tintCategory) return undefined
+    const color = getCategoryColor(tintCategory)
     return {
       '--bar-muted': `color-mix(in srgb, ${color} 42%, transparent)`,
       '--bar': color,
       '--bar-active': color,
     } as React.CSSProperties
-  }, [activeCategory])
+  }, [tintCategory])
+
+  const hoverPrefix = [activeCategory, activeMerchant].filter(Boolean).join(' · ')
 
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
           <CardTitle className="shrink-0">Monthly spend</CardTitle>
           {activeCategory && (
             <Button variant="outline" size="xs" onClick={() => onPickCategory(null)}>
@@ -314,17 +361,35 @@ function MonthlyBars({
               <X className="h-3 w-3" />
             </Button>
           )}
+          {activeMerchant && (
+            <Button variant="outline" size="xs" onClick={() => onPickMerchant(null)}>
+              <MerchantMark
+                key={activeMerchant}
+                merchant={activeMerchant}
+                category={merchantCategory || 'Other'}
+                size={16}
+              />
+              <span className="truncate max-w-[160px]">{activeMerchant}</span>
+              <X className="h-3 w-3 shrink-0" />
+            </Button>
+          )}
           {activeMonth && (
             <Button variant="outline" size="xs" onClick={() => onSelectMonth(null)}>
               {monthYearLabel(activeMonth)}
               <X className="h-3 w-3" />
             </Button>
           )}
-          {(activeCategory || activeMonth) && (
+          {(activeCategory || activeMerchant || activeMonth) && (
             <Button
               variant="link"
               className="text-[12px]"
-              onClick={() => onJumpTx({ category: activeCategory || undefined, month: activeMonth || undefined })}
+              onClick={() =>
+                onJumpTx({
+                  category: activeCategory || undefined,
+                  merchant: activeMerchant || undefined,
+                  month: activeMonth || undefined,
+                })
+              }
             >
               View txns →
             </Button>
@@ -333,7 +398,7 @@ function MonthlyBars({
         <CardDescription className="num truncate">
           {hover && (
             <>
-              {activeCategory ? `${activeCategory} · ` : ''}
+              {hoverPrefix ? `${hoverPrefix} · ` : ''}
               {monthYearLabel(hover.ym)}{' '}
               <strong className={`font-[680] ${hover.net < 0 ? 'green' : 'text-foreground'}`}>
                 {fmtMoney(hover.net, 2)}
@@ -704,11 +769,17 @@ function MonthGrid({
 
 function TopMerchants({
   txns,
+  activeCategory,
+  activeMerchant,
   activeMonth,
+  onPickMerchant,
   onJumpTx,
 }: {
   txns: Transaction[]
+  activeCategory: string | null
+  activeMerchant: string | null
   activeMonth: string | null
+  onPickMerchant: (merchant: string | null) => void
   onJumpTx: (filter: TxFilterJump) => void
 }) {
   const merchants = useMemo(() => {
@@ -726,6 +797,8 @@ function TopMerchants({
       .slice(0, MAX_MERCHANTS)
   }, [txns])
 
+  const hasPicked = activeMerchant ? merchants.some((m) => m.merchant === activeMerchant) : false
+
   return (
     <Card>
       <CardHeader>
@@ -734,15 +807,17 @@ function TopMerchants({
       </CardHeader>
       <div className="divide-y divide-[var(--border-subtle)]">
         {merchants.map((m) => {
-          const open = () => onJumpTx({ merchant: m.merchant, month: activeMonth || undefined })
+          const isPicked = activeMerchant === m.merchant
+          const pick = () => onPickMerchant(isPicked ? null : m.merchant)
           return (
             <div
               key={m.merchant}
-              className="flex items-center justify-between gap-3 px-[18px] py-2.5 cursor-pointer hover:bg-[var(--hover)] transition-colors"
-              onClick={open}
-              onKeyDown={onActivateKey(open)}
+              className={`merch-row ${isPicked ? 'picked' : hasPicked ? 'dimmed' : ''}`}
+              onClick={pick}
+              onKeyDown={onActivateKey(pick)}
               role="button"
               tabIndex={0}
+              aria-pressed={isPicked}
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <MerchantMark merchant={m.merchant} category={m.category} size={26} />
@@ -753,7 +828,22 @@ function TopMerchants({
                   </div>
                 </div>
               </div>
-              <span className="font-[680] text-[13px] num shrink-0">{fmtMoney(m.total)}</span>
+              <button
+                className="cat-open num shrink-0"
+                title={`View ${m.merchant} transactions`}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onJumpTx({
+                    merchant: m.merchant,
+                    category: activeCategory || undefined,
+                    month: activeMonth || undefined,
+                  })
+                }}
+                onKeyDown={(e) => e.stopPropagation()}
+              >
+                {fmtMoney(m.total)}
+                <ArrowRight size={12} />
+              </button>
             </div>
           )
         })}

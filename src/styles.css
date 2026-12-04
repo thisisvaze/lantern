@@ -397,7 +397,7 @@
   font-weight: 760;
 }
 
-/* Spending: category rows. The row picks the category; the amount opens its transactions. */
+/* Spending: category and merchant rows. The row picks it; the amount opens its transactions. */
 .cat-row {
   display: grid;
   grid-template-columns: 184px 1fr 42px 86px;
@@ -408,21 +408,37 @@
   transition: background 120ms ease, opacity 120ms ease;
 }
 
+.merch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px;
+  cursor: pointer;
+  transition: background 120ms ease, opacity 120ms ease;
+}
+
 .cat-row:hover,
-.cat-row.picked {
+.cat-row.picked,
+.merch-row:hover,
+.merch-row.picked {
   background: var(--hover);
 }
 
-.cat-row.dimmed {
+.cat-row.dimmed,
+.merch-row.dimmed {
   opacity: 0.5;
 }
 
 .cat-row.dimmed:hover,
-.cat-row.dimmed:focus-within {
+.cat-row.dimmed:focus-within,
+.merch-row.dimmed:hover,
+.merch-row.dimmed:focus-within {
   opacity: 1;
 }
 
-.cat-row:focus-visible {
+.cat-row:focus-visible,
+.merch-row:focus-visible {
   outline: 2px solid var(--ring-color);
   outline-offset: -2px;
 }
@@ -451,6 +467,9 @@
 }
 
 .cat-row:hover .cat-open svg,
+.cat-row.picked .cat-open svg,
+.merch-row:hover .cat-open svg,
+.merch-row.picked .cat-open svg,
 .mx-total:hover .cat-open svg,
 .cat-open:focus-visible svg {
   opacity: 1;
