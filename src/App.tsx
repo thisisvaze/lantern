@@ -49,7 +49,7 @@ interface RouteState {
   /** Empty until the URL names a year; App then shows the newest year in the data. */
   year: YearFilter
   tx: TxFilterJump
-  /** Spending: a category, or 'ex-travel' */
+  /** Spending: 'ex-travel' (a category filter lives in tx.category) */
   focus?: string
   /** Spending: the month × category table instead of the list */
   view?: 'table'
@@ -59,7 +59,8 @@ interface RouteState {
 function isLegacyUrl(): boolean {
   const params = new URLSearchParams(window.location.search)
   const rawTab = params.get('tab')
-  return rawTab === 'overview' || rawTab === 'trends' || (!rawTab && params.has('category'))
+  const focus = params.get('focus')
+  return rawTab === 'overview' || rawTab === 'trends' || (focus !== null && focus !== 'ex-travel')
 }
 
 function readRouteFromUrl(): RouteState {
@@ -86,15 +87,22 @@ function readRouteFromUrl(): RouteState {
     scope,
   }
 
-  let focus = params.get('focus') || undefined
   if (tab === 'spending' || tab === null) {
-    // An Overview pick (category, month) becomes that category, with that month picked in its year
-    focus = focus || tx.category
+    // focus was a category on Trends; a picked month without a year opens that month's year
+    const focus = params.get('focus') || undefined
+    const exTravel = focus === 'ex-travel'
+    const category = tx.category || (exTravel ? undefined : focus)
     const month = tx.month && /^\d{4}-\d{2}$/.test(tx.month) ? tx.month : undefined
     if (!year && month) year = month.slice(0, 4)
-    return { tab, year, tx: { month }, focus, view: params.get('view') === 'table' ? 'table' : undefined }
+    return {
+      tab,
+      year,
+      tx: { category, month },
+      focus: exTravel ? 'ex-travel' : undefined,
+      view: params.get('view') === 'table' ? 'table' : undefined,
+    }
   }
-  return { tab, year, tx, focus }
+  return { tab, year, tx }
 }
 
 function buildUrl(route: RouteState, defaultYear: YearFilter, defaultTab: TabId): string {
@@ -104,6 +112,7 @@ function buildUrl(route: RouteState, defaultYear: YearFilter, defaultTab: TabId)
   if (route.year && route.year !== defaultYear) params.set('year', route.year)
   if (tab === 'spending') {
     if (route.focus) params.set('focus', route.focus)
+    if (route.tx.category) params.set('category', route.tx.category)
     if (route.tx.month) params.set('month', route.tx.month)
     if (route.view) params.set('view', route.view)
   }
@@ -295,16 +304,16 @@ export default function App() {
   )
 
   const handleSpendingChange = useCallback(
-    (next: SpendingState, replace = false) => {
+    (next: SpendingState) => {
       navigate(
         {
           tab: 'spending',
           year,
-          tx: { month: next.month },
-          focus: next.focus === 'all' ? undefined : next.focus,
+          tx: { category: next.category, month: next.month },
+          focus: next.exTravel ? 'ex-travel' : undefined,
           view: next.view === 'table' ? 'table' : undefined,
         },
-        { replace },
+        { replace: true },
       )
     },
     [navigate, year],
@@ -570,7 +579,12 @@ export default function App() {
             data={data}
             year={year}
             txns={yearTxns}
-            state={{ focus: focus || 'all', month: txFilter.month, view: view || 'list' }}
+            state={{
+              exTravel: focus === 'ex-travel',
+              category: txFilter.category,
+              month: txFilter.month,
+              view: view || 'list',
+            }}
             onChange={handleSpendingChange}
             onSelectYear={handleSelectYear}
             onJumpTx={handleJumpTx}
