@@ -25,6 +25,7 @@ from datetime import date, timedelta
 from typing import Any
 
 KINDS = {"structural", "subscription", "bill", "banking", "spend"}
+CADENCES = {"once", "habit"}
 SYMBOLS = {
     "USD": "$",
     "CAD": "$",
@@ -108,6 +109,9 @@ def _item(
         out["category"] = category
     if out["kind"] not in KINDS:
         out["kind"] = "structural"
+    default_cadence = "habit" if out["kind"] == "spend" else "once"
+    cadence = spec.get("cadence") or base.get("cadence") or default_cadence
+    out["cadence"] = cadence if cadence in CADENCES else default_cadence
     return out
 
 
@@ -139,7 +143,11 @@ def build(
     cfg = config.get("checklist") or {}
     win = Window(cfg.get("window", "12m"), txns, today)
     # Net spending: returned pairs and refunds are already folded into their purchases
-    tx = [{**t, "amount": t.get("spend", t["amount"])} for t in txns if win.has(t["date"]) and t.get("spend", t["amount"]) != 0]
+    tx = [
+        {**t, "amount": t.get("spend", t["amount"])}
+        for t in txns
+        if win.has(t["date"]) and t.get("spend", t["amount"]) != 0
+    ]
     fx_w = [x for x in fx if win.has(x["date"])]
 
     def charges(merchant: str) -> list[dict[str, Any]]:

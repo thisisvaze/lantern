@@ -102,7 +102,7 @@ Each item is one of these types. Computed types fill in the amounts from the dat
 | `subscription` | `merchant`; optional `target` (a cheaper monthly price) and `basis: "sum"` | `latest`, `first`, `sum`, `count`, `merchant`, `target`, `year` |
 | `spend` | any of `merchant`/`merchants`, `category`/`categories`, `account`/`accounts`, `foreignOnly` (plus optional `excludeMerchants`, `includeBusiness`, `minSpend`, `minSavings`, `jumpMerchant`, `jumpCategory`), and `rate` or `currentRate` + `targetRate` | `spend`, `count`, `savings`, `ratePct`, `targetPct`, `currentPct`, `merchants`, `year` |
 
-All types also take `id`, `kind` (`structural`, `subscription`, `bill`, `banking`, `spend`), `summary` (short 1-line subtitle shown before expanding), `merchant`, `logo` (a merchant or account name whose logo to show) and `defaultStatus` (`open`, `keep`, `done`). Items with `kind: "spend"` (the default for `type: "spend"`) appear under the **Spend smarter** card on the Save tab (gift cards, card routing, points and cashback).
+All types also take `id`, `kind` (`structural`, `subscription`, `bill`, `banking`, `spend`), `cadence` (`once` or `habit`), `summary` (short 1-line subtitle shown before expanding), `merchant`, `logo` (a merchant or account name whose logo to show) and `defaultStatus` (`open`, `keep`, `done`). On the Save tab, `cadence: "once"` items appear under **One-time fixes** (`To do` / `Done` / `Kept`), while `cadence: "habit"` items (the default for `kind: "spend"`) appear under **Ongoing habits** (`To try` / `Doing` / `Skipped`).
 
 ```json
 {

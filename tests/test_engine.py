@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 
 from engine.build import build_payload
@@ -225,6 +226,58 @@ class Shares(unittest.TestCase):
         # Refund ($60) reduces $300 -> $240 first, then 50% share yields $120
         self.assertEqual(tx["Shared Hotel"]["baseSpend"], 240.0)
         self.assertEqual(tx["Shared Hotel"]["spend"], 120.0)
+
+
+class ChecklistCadence(unittest.TestCase):
+    def test_cadence_defaults_and_overrides(self):
+        cfg = csv_source()
+        cfg["checklist"] = {
+            "auto": False,
+            "items": [
+                {
+                    "type": "static",
+                    "id": "cancel-sub",
+                    "title": "Cancel sub",
+                    "annualSavings": 120,
+                },
+                {
+                    "type": "static",
+                    "id": "fx-habit",
+                    "title": "FX habit",
+                    "cadence": "habit",
+                    "annualSavings": 500,
+                },
+                {
+                    "type": "spend",
+                    "id": "gc-habit",
+                    "title": "Gift cards",
+                    "merchants": ["Uber"],
+                    "rate": 0.2,
+                },
+                {
+                    "type": "spend",
+                    "id": "link-once",
+                    "title": "Link loyalty",
+                    "cadence": "once",
+                    "merchants": ["Uber"],
+                    "rate": 0.02,
+                },
+            ],
+        }
+        d = make_data(
+            cfg, {"s/a.csv": "date,description,amount\n2026-05-01,UBER *TRIP,1000.00\n"}
+        )
+        p = build_payload(d, today=date(2026, 6, 1))
+        by_id = {l["id"]: l["cadence"] for l in p["leaks"]}
+        self.assertEqual(
+            by_id,
+            {
+                "cancel-sub": "once",
+                "fx-habit": "habit",
+                "gc-habit": "habit",
+                "link-once": "once",
+            },
+        )
 
 
 class Demo(unittest.TestCase):

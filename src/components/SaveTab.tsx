@@ -49,57 +49,60 @@ export function SaveTab({ data, year, txns, onUpdateLeakStatus, onUpdateTrim, on
     })
   }, [txns, trims])
 
-  const { groupedLeaks, groupedSpend, hasSpend } = useMemo(() => {
-    const leaks = {
+  const { groupedOnce, groupedHabits, hasHabits } = useMemo(() => {
+    const once = {
       todo: [] as typeof data.leaks,
       done: [] as typeof data.leaks,
       keep: [] as typeof data.leaks,
     }
-    const spend = {
+    const habits = {
       todo: [] as typeof data.leaks,
       done: [] as typeof data.leaks,
       keep: [] as typeof data.leaks,
     }
     for (const item of data.leaks) {
-      const target = item.kind === 'spend' ? spend : leaks
+      const isHabit = (item.cadence || (item.kind === 'spend' ? 'habit' : 'once')) === 'habit'
+      const target = isHabit ? habits : once
       const st: LeakStatus = leakStatus[item.id] || item.defaultStatus
       if (st === 'done') target.done.push(item)
       else if (st === 'keep') target.keep.push(item)
       else target.todo.push(item)
     }
     return {
-      groupedLeaks: leaks,
-      groupedSpend: spend,
-      hasSpend: spend.todo.length + spend.done.length + spend.keep.length > 0,
+      groupedOnce: once,
+      groupedHabits: habits,
+      hasHabits: habits.todo.length + habits.done.length + habits.keep.length > 0,
     }
   }, [data.leaks, leakStatus])
 
   const summary = useMemo(() => {
-    const todoItems = [...groupedLeaks.todo, ...groupedSpend.todo]
-    const doneItems = [...groupedLeaks.done, ...groupedSpend.done]
+    const todoItems = [...groupedOnce.todo, ...groupedHabits.todo]
+    const doneItems = [...groupedOnce.done, ...groupedHabits.done]
     const todoAmt = todoItems.reduce((s, l) => s + l.annualSavings, 0)
     const doneAmt = doneItems.reduce((s, l) => s + l.annualSavings, 0)
-    const leakTodoAmt = groupedLeaks.todo.reduce((s, l) => s + l.annualSavings, 0)
-    const spendTodoAmt = groupedSpend.todo.reduce((s, l) => s + l.annualSavings, 0)
+    const onceTodoAmt = groupedOnce.todo.reduce((s, l) => s + l.annualSavings, 0)
+    const habitTodoAmt = groupedHabits.todo.reduce((s, l) => s + l.annualSavings, 0)
     const lifestyleAmt = lifestyleRows.reduce((s, r) => s + r.annualSave, 0)
     return {
       todoAmt,
       todoCount: todoItems.length,
       doneAmt,
       doneCount: doneItems.length,
-      leakTodoAmt,
-      spendTodoAmt,
+      onceDoneCount: groupedOnce.done.length,
+      habitDoneCount: groupedHabits.done.length,
+      onceTodoAmt,
+      habitTodoAmt,
       lifestyleAmt,
     }
-  }, [groupedLeaks, groupedSpend, lifestyleRows])
+  }, [groupedOnce, groupedHabits, lifestyleRows])
 
   const cancelledMerchants = useMemo(() => {
     const s = new Set<string>()
-    for (const leak of groupedLeaks.done) {
+    for (const leak of groupedOnce.done) {
       if (leak.merchant) s.add(leak.merchant)
     }
     return s
-  }, [groupedLeaks.done])
+  }, [groupedOnce.done])
 
   const latestTxMs = useMemo(() => {
     let max = 0
@@ -136,15 +139,21 @@ export function SaveTab({ data, year, txns, onUpdateLeakStatus, onUpdateTrim, on
     [activeRecurring],
   )
 
-  const renderRows = (items: typeof data.leaks, view: LeakView, emptyTodo: string) => {
+  const renderRows = (items: typeof data.leaks, view: LeakView, isHabit: boolean) => {
     if (items.length === 0) {
       return (
         <div className="py-6 px-4 text-center text-[12.5px] text-muted-foreground">
           {view === 'todo'
-            ? emptyTodo
+            ? isHabit
+              ? 'All caught up — no habits left to try.'
+              : 'All caught up — no one-time fixes left.'
             : view === 'done'
-              ? 'Nothing marked done yet.'
-              : 'No kept items.'}
+              ? isHabit
+                ? 'No habits marked active yet.'
+                : 'Nothing marked done yet.'
+              : isHabit
+                ? 'No skipped habits.'
+                : 'No kept items.'}
         </div>
       )
     }
@@ -188,8 +197,12 @@ export function SaveTab({ data, year, txns, onUpdateLeakStatus, onUpdateTrim, on
                   <span className="text-[13.5px] font-semibold text-foreground font-heading truncate">
                     {leak.title}
                   </span>
-                  {view === 'done' && <Badge variant="success">Done</Badge>}
-                  {view === 'keep' && <Badge variant="secondary">Kept</Badge>}
+                  {view === 'done' && (
+                    <Badge variant="success">{isHabit ? 'Doing' : 'Done'}</Badge>
+                  )}
+                  {view === 'keep' && (
+                    <Badge variant="secondary">{isHabit ? 'Skipped' : 'Kept'}</Badge>
+                  )}
                 </div>
                 {shortLine && (
                   <div className="text-[12px] text-muted-foreground truncate mt-0.5 num">
@@ -232,7 +245,7 @@ export function SaveTab({ data, year, txns, onUpdateLeakStatus, onUpdateTrim, on
                         onClick={() => onUpdateLeakStatus(leak.id, 'done')}
                       >
                         <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
-                        Done
+                        {isHabit ? 'Doing' : 'Done'}
                       </Button>
                       <Button
                         variant="outline"
@@ -240,7 +253,7 @@ export function SaveTab({ data, year, txns, onUpdateLeakStatus, onUpdateTrim, on
                         className="text-muted-foreground hover:text-foreground"
                         onClick={() => onUpdateLeakStatus(leak.id, 'keep')}
                       >
-                        Keep
+                        {isHabit ? 'Skip' : 'Keep'}
                       </Button>
                     </>
                   ) : (
@@ -272,17 +285,24 @@ export function SaveTab({ data, year, txns, onUpdateLeakStatus, onUpdateTrim, on
     })
   }
 
-  const showSpendTabs = groupedSpend.done.length > 0 || groupedSpend.keep.length > 0
-  const activeSpendView: LeakView = showSpendTabs ? spendView : 'todo'
-  const allSpendInView = groupedSpend[activeSpendView]
-  const SPEND_PREVIEW = 4
-  const collapseSpend =
-    activeSpendView === 'todo' && !showAllSpend && allSpendInView.length > SPEND_PREVIEW
-  const visibleSpend = collapseSpend ? allSpendInView.slice(0, SPEND_PREVIEW) : allSpendInView
-  const hiddenSpendCount = allSpendInView.length - visibleSpend.length
-  const hiddenSpendTotal = collapseSpend
-    ? allSpendInView.slice(SPEND_PREVIEW).reduce((s, l) => s + l.annualSavings, 0)
+  const showHabitTabs = groupedHabits.done.length > 0 || groupedHabits.keep.length > 0
+  const activeHabitView: LeakView = showHabitTabs ? spendView : 'todo'
+  const allHabitsInView = groupedHabits[activeHabitView]
+  const HABIT_PREVIEW = 4
+  const collapseHabits =
+    activeHabitView === 'todo' && !showAllSpend && allHabitsInView.length > HABIT_PREVIEW
+  const visibleHabits = collapseHabits ? allHabitsInView.slice(0, HABIT_PREVIEW) : allHabitsInView
+  const hiddenHabitCount = allHabitsInView.length - visibleHabits.length
+  const hiddenHabitTotal = collapseHabits
+    ? allHabitsInView.slice(HABIT_PREVIEW).reduce((s, l) => s + l.annualSavings, 0)
     : 0
+
+  const lockedSub =
+    summary.onceDoneCount > 0 && summary.habitDoneCount > 0
+      ? `${summary.onceDoneCount} done · ${summary.habitDoneCount} ${summary.habitDoneCount === 1 ? 'habit' : 'habits'}`
+      : summary.habitDoneCount > 0
+        ? `${summary.habitDoneCount} ${summary.habitDoneCount === 1 ? 'habit' : 'habits'} active`
+        : `${summary.doneCount} done`
 
   return (
     <>
@@ -299,7 +319,7 @@ export function SaveTab({ data, year, txns, onUpdateLeakStatus, onUpdateTrim, on
           <span className="stat-label">Open savings</span>
           <span className="stat-value num green">+{fmtMoney(summary.todoAmt)}/yr</span>
           <span className="stat-sub num">
-            {summary.todoCount} to do · {fmtMoney(summary.todoAmt / 12)}/mo
+            {summary.todoCount} open · {fmtMoney(summary.todoAmt / 12)}/mo
           </span>
         </div>
 
@@ -307,7 +327,7 @@ export function SaveTab({ data, year, txns, onUpdateLeakStatus, onUpdateTrim, on
           className="stat-cell clickable"
           onClick={() => {
             setLeakView('done')
-            if (groupedSpend.done.length > 0) setSpendView('done')
+            if (groupedHabits.done.length > 0) setSpendView('done')
           }}
           role="button"
           tabIndex={0}
@@ -315,12 +335,12 @@ export function SaveTab({ data, year, txns, onUpdateLeakStatus, onUpdateTrim, on
           <span className="stat-label">Locked in</span>
           <span className="stat-value num">{fmtMoney(summary.doneAmt)}/yr</span>
           <span className="stat-sub num">
-            {summary.doneCount} done · {fmtMoney(summary.doneAmt / 12)}/mo
+            {lockedSub} · {fmtMoney(summary.doneAmt / 12)}/mo
           </span>
         </div>
 
         <div className="stat-cell">
-          <span className="stat-label">Optional habit trims</span>
+          <span className="stat-label">Spend less</span>
           <span className="stat-value num">+{fmtMoney(summary.lifestyleAmt)}/yr</span>
           <span className="stat-sub num">
             {fmtMoney(summary.lifestyleAmt / 12)}/mo · delivery, snacks, cafes
@@ -331,55 +351,55 @@ export function SaveTab({ data, year, txns, onUpdateLeakStatus, onUpdateTrim, on
       <Card>
         <CardHeader>
           <div className="flex items-center gap-3">
-            <CardTitle>Savings checklist</CardTitle>
-            {summary.leakTodoAmt > 0 && (
+            <CardTitle>One-time fixes</CardTitle>
+            {summary.onceTodoAmt > 0 && (
               <CardDescription className="num green font-semibold">
-                +{fmtMoney(summary.leakTodoAmt)}/yr
+                +{fmtMoney(summary.onceTodoAmt)}/yr
               </CardDescription>
             )}
           </div>
           <Tabs value={leakView} onValueChange={(v) => setLeakView(v as LeakView)}>
             <TabsList>
               <TabsTrigger value="todo">
-                To do <span className="opacity-65 num">{groupedLeaks.todo.length}</span>
+                To do <span className="opacity-65 num">{groupedOnce.todo.length}</span>
               </TabsTrigger>
               <TabsTrigger value="done">
-                Done <span className="opacity-65 num">{groupedLeaks.done.length}</span>
+                Done <span className="opacity-65 num">{groupedOnce.done.length}</span>
               </TabsTrigger>
               <TabsTrigger value="keep">
-                Kept <span className="opacity-65 num">{groupedLeaks.keep.length}</span>
+                Kept <span className="opacity-65 num">{groupedOnce.keep.length}</span>
               </TabsTrigger>
             </TabsList>
           </Tabs>
         </CardHeader>
 
         <div className="divide-y divide-[var(--border-subtle)]">
-          {renderRows(groupedLeaks[leakView], leakView, 'All caught up — no open leaks left.')}
+          {renderRows(groupedOnce[leakView], leakView, false)}
         </div>
       </Card>
 
-      {hasSpend && (
+      {hasHabits && (
         <Card>
           <CardHeader>
             <div className="flex items-center gap-3">
-              <CardTitle>Spend smarter</CardTitle>
-              {summary.spendTodoAmt > 0 && (
+              <CardTitle>Ongoing habits</CardTitle>
+              {summary.habitTodoAmt > 0 && (
                 <CardDescription className="num green font-semibold">
-                  +{fmtMoney(summary.spendTodoAmt)}/yr
+                  +{fmtMoney(summary.habitTodoAmt)}/yr
                 </CardDescription>
               )}
             </div>
-            {showSpendTabs && (
-              <Tabs value={activeSpendView} onValueChange={(v) => setSpendView(v as LeakView)}>
+            {showHabitTabs && (
+              <Tabs value={activeHabitView} onValueChange={(v) => setSpendView(v as LeakView)}>
                 <TabsList>
                   <TabsTrigger value="todo">
-                    To do <span className="opacity-65 num">{groupedSpend.todo.length}</span>
+                    To try <span className="opacity-65 num">{groupedHabits.todo.length}</span>
                   </TabsTrigger>
                   <TabsTrigger value="done">
-                    Done <span className="opacity-65 num">{groupedSpend.done.length}</span>
+                    Doing <span className="opacity-65 num">{groupedHabits.done.length}</span>
                   </TabsTrigger>
                   <TabsTrigger value="keep">
-                    Kept <span className="opacity-65 num">{groupedSpend.keep.length}</span>
+                    Skipped <span className="opacity-65 num">{groupedHabits.keep.length}</span>
                   </TabsTrigger>
                 </TabsList>
               </Tabs>
@@ -387,12 +407,8 @@ export function SaveTab({ data, year, txns, onUpdateLeakStatus, onUpdateTrim, on
           </CardHeader>
 
           <div className="divide-y divide-[var(--border-subtle)]">
-            {renderRows(
-              visibleSpend,
-              activeSpendView,
-              'All caught up — no open spending tips left.',
-            )}
-            {activeSpendView === 'todo' && allSpendInView.length > SPEND_PREVIEW && (
+            {renderRows(visibleHabits, activeHabitView, true)}
+            {activeHabitView === 'todo' && allHabitsInView.length > HABIT_PREVIEW && (
               <button
                 type="button"
                 className="w-full px-[18px] py-2.5 text-[12px] text-muted-foreground hover:text-foreground hover:bg-[var(--hover)] bg-transparent border-0 cursor-pointer flex items-center justify-center gap-1.5 transition-colors num"
@@ -400,7 +416,7 @@ export function SaveTab({ data, year, txns, onUpdateLeakStatus, onUpdateTrim, on
               >
                 {showAllSpend
                   ? 'Show fewer'
-                  : `Show ${hiddenSpendCount} more (+${fmtMoney(hiddenSpendTotal)}/yr)`}
+                  : `Show ${hiddenHabitCount} more (+${fmtMoney(hiddenHabitTotal)}/yr)`}
               </button>
             )}
           </div>
@@ -409,7 +425,7 @@ export function SaveTab({ data, year, txns, onUpdateLeakStatus, onUpdateTrim, on
 
       <Card>
         <CardHeader>
-          <CardTitle>Optional habit trims ({year === 'all' ? 'All' : year})</CardTitle>
+          <CardTitle>Spend less ({year === 'all' ? 'All' : year})</CardTitle>
           <CardDescription className={`num ${summary.lifestyleAmt > 0 ? 'green font-semibold' : ''}`}>
             {summary.lifestyleAmt > 0 ? `+${fmtMoney(summary.lifestyleAmt)}/yr` : `${fmtMoney(0)}/yr`}
           </CardDescription>

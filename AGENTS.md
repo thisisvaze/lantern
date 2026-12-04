@@ -72,8 +72,8 @@ Only run this when the person asks (never pitch cards unprompted):
 2. Search current credit cards available in `profile.country` and compare earn rates, foreign-transaction fees, and annual fees against what their current cards earn.
 3. Calculate **net annual savings** (extra rewards or FX savings minus any annual fee). Keep one-time signup bonuses separate from ongoing yearly value so numbers stay honest.
 4. Add data-driven items to `checklist.items` in `lantern.config.json` (see [docs/config.md](docs/config.md)):
-   - Use `type: "spend"` with `currentRate` and `targetRate` for category/merchant card routing, discounted gift cards, cashback portals, or loyalty programs (these appear under **Spend smarter** on the Save tab).
-   - Use `type: "static"` when a new card's net savings combine multiple categories or subtract an annual fee. State the annual fee and rate assumptions plainly in `detail`.
+   - Use `type: "spend"` with `currentRate` and `targetRate` for category/merchant card routing, discounted gift cards, cashback portals, or loyalty programs (these default to `cadence: "habit"` under **Ongoing habits** on the Save tab; set `"cadence": "once"` for one-time account links).
+   - Use `type: "static"` when a new card's net savings combine multiple categories or subtract an annual fee (defaults to `cadence: "once"` under **One-time fixes**; set `"cadence": "habit"` for recurring workflows like Norbert's Gambit). State the annual fee and rate assumptions plainly in `detail`.
 5. Rebuild with `python3 -m engine check` so the Save tab updates.
 
 ## Add-ons

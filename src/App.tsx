@@ -363,9 +363,14 @@ export default function App() {
       })
       saveSettingsPatch({ leakStatus: nextMap })
       if (leak) {
-        if (status === 'done') toast.success(`Done · +${fmtMoney(leak.annualSavings)}/yr locked in`)
-        else if (status === 'keep') toast(`Moved "${leak.title}" to Kept`)
-        else toast(`Moved "${leak.title}" back to To do`)
+        const isHabit = (leak.cadence || (leak.kind === 'spend' ? 'habit' : 'once')) === 'habit'
+        if (status === 'done') {
+          toast.success(`${isHabit ? 'Doing' : 'Done'} · +${fmtMoney(leak.annualSavings)}/yr locked in`)
+        } else if (status === 'keep') {
+          toast(isHabit ? `Skipped "${leak.title}"` : `Moved "${leak.title}" to Kept`)
+        } else {
+          toast(`Moved "${leak.title}" back to ${isHabit ? 'To try' : 'To do'}`)
+        }
       }
     },
     [data, saveSettingsPatch],

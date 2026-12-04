@@ -53,6 +53,8 @@ export interface LeakItem {
   id: string
   title: string
   kind: 'structural' | 'subscription' | 'bill' | 'banking' | 'spend'
+  /** "once" = one-time fix to check off; "habit" = ongoing rule/playbook to keep following. */
+  cadence?: 'once' | 'habit'
   annualSavings: number
   monthlySavings: number
   /** Short one-line summary shown in the collapsed row. */
