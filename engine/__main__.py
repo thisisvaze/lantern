@@ -1,12 +1,12 @@
 """python3 -m engine <command> [--data DIR]
 
-build [--summary]        parse every source and write <data>/.money/cache.json
+build [--summary]        parse every source and write <data>/.lantern/cache.json
 check                    build, then list problems (unparsed sources, statement mismatches,
                          gaps, flipped signs, uncategorized merchants). Exit 1 on problems.
 inventory [--peek N]     list files in the data folder and which source reads each
 importers                list built-in and custom importers
 init [--currency CAD] [--locale en-CA] [--country CA]
-                         create a data folder with a starter money.config.json
+                         create a data folder with a starter lantern.config.json
 costco merge <file>      merge receipts saved by engine/addons/costco/fetch.js
 costco prices [--human]  check the last 30 days of Costco receipts against live coupons
 where                    print the data folder in use

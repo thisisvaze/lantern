@@ -1,4 +1,4 @@
-"""Read every source, clean and categorize, and write <data>/.money/cache.json for the dashboard."""
+"""Read every source, clean and categorize, and write <data>/.lantern/cache.json for the dashboard."""
 
 from __future__ import annotations
 

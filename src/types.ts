@@ -47,6 +47,8 @@ export interface LeakItem {
   kind: 'structural' | 'subscription' | 'bill' | 'banking' | 'spend'
   annualSavings: number
   monthlySavings: number
+  /** Short one-line summary shown in the collapsed row. */
+  summary?: string | null
   detail: string
   merchant: string | null
   /** Optional category jump target when an item spans several merchants. */

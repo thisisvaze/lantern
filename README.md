@@ -1,6 +1,6 @@
-![Money - a local spending dashboard, set up by an AI agent from your bank statements](docs/images/overview.png)
+![Lantern - a local spending dashboard, set up by an AI agent from your bank statements](docs/images/overview.png)
 
-# Money
+# Lantern
 
 A local spending dashboard you set up by handing your bank statements to an AI agent. It reads the CSVs and PDFs your bank already gives you, so there's no bank login to share and no cloud account. Your statements and numbers stay on your machine.
 
@@ -17,8 +17,8 @@ A local spending dashboard you set up by handing your bank statements to an AI a
 Works with any coding agent that reads `AGENTS.md` - Claude Code, Codex, OpenCode, Cursor etc.
 
 ```sh
-git clone https://github.com/thisisvaze/money.git
-cd money
+git clone https://github.com/thisisvaze/lantern.git
+cd lantern
 npm install
 ```
 
@@ -32,7 +32,7 @@ or, if your agent can use a browser:
 
 The agent follows [AGENTS.md](AGENTS.md):
 
-1. Creates a data folder (`~/Money` by default) outside the repo
+1. Creates a data folder (`~/Lantern` by default) outside the repo
 2. Gets your statements into it, from a folder you give it or by downloading them in your logged-in browser (you do any login or 2FA yourself)
 3. Matches each account to an importer, or writes a new one for your bank
 4. Runs `python3 -m engine check` until every statement parses and every PDF total reconciles
@@ -52,10 +52,10 @@ Next month, ask it to refresh and it drops the new statements into the same fold
 ## Set it up yourself
 
 ```sh
-python3 -m engine init --data ~/Money --currency CAD --locale en-CA --country CA
+python3 -m engine init --data ~/Lantern --currency CAD --locale en-CA --country CA
 ```
 
-Put your statements in `~/Money/statements/<account>/`, add a source for each account to `~/Money/money.config.json`, then:
+Put your statements in `~/Lantern/statements/<account>/`, add a source for each account to `~/Lantern/lantern.config.json`, then:
 
 ```sh
 python3 -m engine inventory --peek 3   # what's in the folder, which source reads each file
@@ -89,13 +89,13 @@ Add-ons: Amazon and Apple receipts turn charges into item names, and Costco Cana
 
 ```
 <data>/
-  money.config.json         profile, sources, add-ons, plan, checklist
+  lantern.config.json         profile, sources, add-ons, plan, checklist
   rules.json                your merchant clean-up and category keywords
   merchant-categories.json  one-off merchant lookups
   importers/                importers written for your banks
   statements/               your statement files, any layout
   receipts/                 Amazon, Apple and Costco receipts
-  .money/                   cache and the edits you make in the dashboard
+  .lantern/                   cache and the edits you make in the dashboard
 ```
 
 `engine/` (Python, no dependencies) reads each source with its importer, cleans merchant names, picks categories, finds recurring bills and builds the checklist, then writes one JSON file. The dashboard (React + Vite) reads that file. Every category or business tag you set in the dashboard is keyed to a stable transaction id, so it survives every rebuild.

@@ -134,7 +134,7 @@ def inventory(data_dir: Path, peek: int = 0, as_json: bool = False) -> str:
     lines.append(
         "Sources:"
         if sources_out
-        else "Sources: none yet (add them to money.config.json)"
+        else "Sources: none yet (add them to lantern.config.json)"
     )
     for s in sources_out:
         lines.append(
@@ -199,7 +199,7 @@ def check(data_dir: Path) -> tuple[str, bool]:
         "Sources:",
     ]
     if not payload["sources"]:
-        problems.append("no sources yet: add one per account to money.config.json (see AGENTS.md)")
+        problems.append("no sources yet: add one per account to lantern.config.json (see AGENTS.md)")
     for s in payload["sources"]:
         if s.get("error") == "disabled":
             lines.append(f"  {s['id']:<22} disabled")

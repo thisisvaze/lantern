@@ -29,11 +29,11 @@ type ThemePref = 'system' | 'light' | 'dark'
 const VALID_TABS: TabId[] = ['overview', 'trends', 'save', 'transactions', 'plan']
 const MAX_YEAR_TABS = 3
 const TAB_TITLES: Record<TabId, string> = {
-  overview: 'Money · Overview',
-  trends: 'Money · Trends',
-  save: 'Money · Save',
-  transactions: 'Money · Transactions',
-  plan: 'Money · Plan',
+  overview: 'Lantern · Overview',
+  trends: 'Lantern · Trends',
+  save: 'Lantern · Save',
+  transactions: 'Lantern · Transactions',
+  plan: 'Lantern · Plan',
 }
 
 interface RouteState {
@@ -418,7 +418,7 @@ export default function App() {
               title="Back to Overview"
             >
               <span className="brand-coin" aria-hidden="true">$</span>
-              <span>Money</span>
+              <span>Lantern</span>
             </Button>
 
             <Tabs

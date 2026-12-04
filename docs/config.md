@@ -1,8 +1,8 @@
 # Config reference
 
-Everything below lives in the data folder. Only `money.config.json` is required, and only `profile` and `sources` matter on day one.
+Everything below lives in the data folder. Only `lantern.config.json` is required, and only `profile` and `sources` matter on day one.
 
-## money.config.json
+## lantern.config.json
 
 ```jsonc
 {
@@ -79,7 +79,7 @@ Everything below lives in the data folder. Only `money.config.json` is required,
 }
 ```
 
-Edits made in the dashboard (categories, checklist status, plan numbers) are saved to `.money/settings.json` and win over the config.
+Edits made in the dashboard (categories, checklist status, plan numbers) are saved to `.lantern/settings.json` and win over the config.
 
 ### Checklist items
 
@@ -94,7 +94,7 @@ Each item is one of these types. Computed types fill in the amounts from the dat
 | `subscription` | `merchant`; optional `target` (a cheaper monthly price) and `basis: "sum"` | `latest`, `first`, `sum`, `count`, `merchant`, `target`, `year` |
 | `spend` | any of `merchant`/`merchants`, `category`/`categories`, `account`/`accounts`, `foreignOnly` (plus optional `excludeMerchants`, `includeBusiness`, `minSpend`, `minSavings`, `jumpMerchant`, `jumpCategory`), and `rate` or `currentRate` + `targetRate` | `spend`, `count`, `savings`, `ratePct`, `targetPct`, `currentPct`, `merchants`, `year` |
 
-All types also take `id`, `kind` (`structural`, `subscription`, `bill`, `banking`, `spend`), `merchant`, `logo` (a merchant or account name whose logo to show) and `defaultStatus` (`open`, `keep`, `done`). Items with `kind: "spend"` (the default for `type: "spend"`) appear under the **Spend smarter** card on the Save tab (gift cards, card routing, points and cashback).
+All types also take `id`, `kind` (`structural`, `subscription`, `bill`, `banking`, `spend`), `summary` (short 1-line subtitle shown before expanding), `merchant`, `logo` (a merchant or account name whose logo to show) and `defaultStatus` (`open`, `keep`, `done`). Items with `kind: "spend"` (the default for `type: "spend"`) appear under the **Spend smarter** card on the Save tab (gift cards, card routing, points and cashback).
 
 ```json
 {
@@ -158,7 +158,7 @@ One-off lookups for merchants the rules leave in "Other". Only fills "Other"; ru
 - `apple-receipts.json`: `[{"date": "2026-09-02", "amount": 45.19, "item": "Concepts (yearly)", "businessDeductible": true, "reimbursedBy": null}]` (or `{"apple_charges": [...]}`)
 - `costco/warehouse-receipts-raw-*.json`: written by `python3 -m engine costco merge`
 
-## money.local.json (repo root, gitignored)
+## lantern.local.json (repo root, gitignored)
 
 ```json
 { "dataDir": "~/Documents/finance", "host": "127.0.0.1", "port": 5190 }

@@ -5,8 +5,8 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { financeApiPlugin } from './server/apiPlugin'
 
-// money.local.json (gitignored) can set dataDir, host and port for this machine
-const localPath = path.resolve(__dirname, 'money.local.json')
+// lantern.local.json (gitignored) can set dataDir, host and port for this machine
+const localPath = path.resolve(__dirname, 'lantern.local.json')
 const local: { host?: string; port?: number } = fs.existsSync(localPath)
   ? JSON.parse(fs.readFileSync(localPath, 'utf-8'))
   : {}

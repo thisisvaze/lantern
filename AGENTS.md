@@ -1,6 +1,6 @@
-# Money - notes for AI agents
+# Lantern - notes for AI agents
 
-Money is a local spending dashboard. The code is in this repo; each person's statements and settings live in their own **data folder** outside it. Your usual job is one of:
+Lantern is a local spending dashboard. The code is in this repo; each person's statements and settings live in their own **data folder** outside it. Your usual job is one of:
 
 - **Set it up** for someone: get their statements into a data folder, point sources at them, and get `python3 -m engine check` clean.
 - **Add a bank or card** to an existing setup.
@@ -17,17 +17,17 @@ Money is a local spending dashboard. The code is in this repo; each person's sta
 
 ## The data folder
 
-Default `~/Money`. Resolved from `--data DIR`, then `MONEY_DATA_DIR`, then `dataDir` in `money.local.json` at the repo root (gitignored), then `~/Money`. `python3 -m engine where` prints it.
+Default `~/Lantern`. Resolved from `--data DIR`, then `LANTERN_DATA_DIR`, then `dataDir` in `lantern.local.json` at the repo root (gitignored), then `~/Lantern`. `python3 -m engine where` prints it.
 
 ```
 <data>/
-  money.config.json         profile, sources, add-ons, plan, checklist   (you write this)
+  lantern.config.json         profile, sources, add-ons, plan, checklist   (you write this)
   rules.json                extra merchant clean-up and category keywords (optional)
   merchant-categories.json  one-off merchant -> category lookups          (optional)
   importers/*.py            importers written for this person's banks     (optional)
   statements/               suggested home for statement files; any layout works
   receipts/                 Amazon orders, Apple receipts, Costco receipts for add-ons
-  .money/                   app-managed: cache.json, settings.json (edits made in the UI)
+  .lantern/                   app-managed: cache.json, settings.json (edits made in the UI)
 ```
 
 Full reference: [docs/config.md](docs/config.md).
@@ -36,7 +36,7 @@ Full reference: [docs/config.md](docs/config.md).
 
 1. **Ask** in one go: which banks and cards they use, which months they want (12+ is good), their home currency and country, whether they're self-employed (turns on business-expense tagging), and where the data folder should go. Don't ask what you can see in the files.
 
-2. **Create the folder**: `python3 -m engine init --data ~/Money --currency CAD --locale en-CA --country CA`. If it isn't `~/Money`, write `{"dataDir": "<path>"}` to `money.local.json` in the repo root.
+2. **Create the folder**: `python3 -m engine init --data ~/Lantern --currency CAD --locale en-CA --country CA`. If it isn't `~/Lantern`, write `{"dataDir": "<path>"}` to `lantern.local.json` in the repo root.
 
 3. **Get the statements** into `<data>/statements/<account>/`, one folder per account. Prefer CSV exports to PDFs, and transaction-level files over summaries. Either:
    - the person drops files in (or points you at a folder; copy them, don't move their originals), or
@@ -44,7 +44,7 @@ Full reference: [docs/config.md](docs/config.md).
 
 4. **Look**: `python3 -m engine inventory --peek 3` lists every file, which source reads it, and the first rows of unclaimed CSVs.
 
-5. **Add one source per account** to `money.config.json`, picking the importer in this order:
+5. **Add one source per account** to `lantern.config.json`, picking the importer in this order:
    1. A built-in one: `python3 -m engine importers` (Wealthsimple, Scotiabank PDFs, Capital One, ...).
    2. The `csv` importer with options: column names, `dateFormat`, `sign`, and `exclude` patterns for payments, transfers and income. This covers most banks without code. Options are documented at the top of `engine/importers/generic_csv.py`.
    3. A custom importer in `<data>/importers/<bank>.py` for PDFs or odd formats. Copy the shape of `engine/importers/capital_one_csv.py` (CSV) or `scotia_visa_pdf.py` (PDF with reconciliation). Return reconciliations whenever the statement prints a total, so mistakes show up as a diff instead of a wrong chart. See [docs/importers.md](docs/importers.md).
@@ -71,7 +71,7 @@ Download the new months into the same folders, then `python3 -m engine check` (t
 
 ## Working on the code
 
-- `engine/` (Python 3.10+, standard library only): `build.py` runs sources -> `enrich.py` -> add-ons -> learned categories -> UI overrides -> `recurring.py` -> `checklist.py`, and writes `<data>/.money/cache.json`. `rules.py` cleans merchant names and picks categories.
+- `engine/` (Python 3.10+, standard library only): `build.py` runs sources -> `enrich.py` -> add-ons -> learned categories -> UI overrides -> `recurring.py` -> `checklist.py`, and writes `<data>/.lantern/cache.json`. `rules.py` cleans merchant names and picks categories.
 - `src/` (React + Vite + Tailwind): reads `GET /api/finance` (contract in `src/types.ts`). `server/apiPlugin.ts` serves it and runs the engine.
 - Transaction ids (`engine/core.py` `make_id`) key every category and business override people make. Don't change how an existing importer builds ids.
-- Before a PR: `npx tsc -b`, `python3 -m unittest discover tests` (made-up data only), and regenerate the demo with `python3 examples/make_demo.py` if you changed its shape. Don't commit `engine/bin/`, `.money/` or `money.local.json`.
+- Before a PR: `npx tsc -b`, `python3 -m unittest discover tests` (made-up data only), and regenerate the demo with `python3 examples/make_demo.py` if you changed its shape. Don't commit `engine/bin/`, `.lantern/` or `lantern.local.json`.

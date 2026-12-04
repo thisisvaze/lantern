@@ -9,10 +9,10 @@ __pycache__/
 engine/bin/
 
 # This machine's settings (data folder, host, port)
-money.local.json
+lantern.local.json
 
-# Your data never goes in the repo. Keep your data folder outside it (default ~/Money).
-.money/
+# Your data never goes in the repo. Keep your data folder outside it (default ~/Lantern).
+.lantern/
 /data/
 /statements/
 /receipts/

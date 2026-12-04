@@ -4,7 +4,7 @@ Raw exports live in <data>/receipts/costco/warehouse-receipts-raw-*.json (fetche
 costco.ca account with fetch.js). Every receipt line carries Costco's department number, which
 decides the type (Food, Household, Clothing, ...) without guessing from item names.
 
-Config (addons.costco in money.config.json):
+Config (addons.costco in lantern.config.json):
   enabled        true to use it
   excludeCards   last 4 digits of cards on the membership that aren't yours: receipts paid only
                  with them are left out of the dashboard (still kept for price checks)
@@ -338,7 +338,7 @@ def apply_splits(all_txns: list[dict[str, Any]], ctx) -> dict[str, Any]:
 
 
 def write_checker_file(cs: Settings) -> int:
-    """Rewrite <data>/.money/costco_receipts.json (warehouse receipts only) for check_prices.py."""
+    """Rewrite <data>/.lantern/costco_receipts.json (warehouse receipts only) for check_prices.py."""
     path = latest_raw_path(cs)
     raw = json.loads(path.read_text(encoding="utf-8")) if path else {}
     receipts = []

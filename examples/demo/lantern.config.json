@@ -65,13 +65,14 @@
       {
         "type": "spend",
         "id": "demo-delivery-gc",
-        "title": "Discounted gift cards for Uber & DoorDash",
+        "title": "Costco gift cards for Uber & DoorDash",
         "merchants": ["Uber", "DoorDash"],
         "rate": 0.2,
         "logo": "Uber",
         "jumpMerchant": "Uber",
         "jumpCategory": "Food Delivery",
-        "detail": "${spend:,.0f} across {count} rides & orders ({merchants}). Warehouse $100 gift cards at $79.99 save 20%."
+        "summary": "${spend:,.0f} spent · 20% off",
+        "detail": "{count} rides & orders ({merchants}). Warehouse $100 e-gift cards at $79.99 save 20%."
       },
       {
         "type": "spend",
@@ -80,7 +81,8 @@
         "category": "Groceries",
         "currentRate": 0.01,
         "targetRate": 0.04,
-        "detail": "${spend:,.0f} across {count} trips ({merchants}). 4% grocery cash back vs 1% base adds {ratePct:.0f}%."
+        "summary": "${spend:,.0f} spent · +{ratePct:.0f}% back",
+        "detail": "{count} trips ({merchants}). Switching from 1% base to a 4% grocery card adds {ratePct:.0f}%."
       }
     ]
   },

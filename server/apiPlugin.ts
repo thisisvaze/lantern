@@ -6,11 +6,11 @@ import path from 'node:path'
 
 const APP_DIR = path.resolve(__dirname, '..')
 
-// Same order as engine/config.py: MONEY_DATA_DIR, then money.local.json, then ~/Money
+// Same order as engine/config.py: LANTERN_DATA_DIR, then lantern.local.json, then ~/Lantern
 function resolveDataDir(): string {
   const expand = (p: string) => (p.startsWith('~') ? path.join(os.homedir(), p.slice(1)) : p)
-  if (process.env.MONEY_DATA_DIR) return path.resolve(expand(process.env.MONEY_DATA_DIR))
-  const local = path.join(APP_DIR, 'money.local.json')
+  if (process.env.LANTERN_DATA_DIR) return path.resolve(expand(process.env.LANTERN_DATA_DIR))
+  const local = path.join(APP_DIR, 'lantern.local.json')
   if (fs.existsSync(local)) {
     try {
       const dir = JSON.parse(fs.readFileSync(local, 'utf-8')).dataDir
@@ -19,11 +19,11 @@ function resolveDataDir(): string {
       // fall through to the default
     }
   }
-  return path.join(os.homedir(), 'Money')
+  return path.join(os.homedir(), 'Lantern')
 }
 
 const DATA_DIR = resolveDataDir()
-const STATE_DIR = path.join(DATA_DIR, '.money')
+const STATE_DIR = path.join(DATA_DIR, '.lantern')
 const CACHE_PATH = path.join(STATE_DIR, 'cache.json')
 const SETTINGS_PATH = path.join(STATE_DIR, 'settings.json')
 const RECEIPTS_DIR = path.join(DATA_DIR, 'receipts')
@@ -33,7 +33,7 @@ function runEngine(): Promise<void> {
     execFile(
       'python3',
       ['-m', 'engine', 'build'],
-      { cwd: APP_DIR, env: { ...process.env, MONEY_DATA_DIR: DATA_DIR }, maxBuffer: 20 * 1024 * 1024 },
+      { cwd: APP_DIR, env: { ...process.env, LANTERN_DATA_DIR: DATA_DIR }, maxBuffer: 20 * 1024 * 1024 },
       (err, _stdout, stderr) => {
         if (err) {
           reject(new Error(stderr || err.message))
@@ -106,7 +106,7 @@ export function financeApiPlugin(): Plugin {
   return {
     name: 'finance-api-plugin',
     configureServer(server) {
-      server.config.logger.info(`  Money data folder: ${DATA_DIR}`)
+      server.config.logger.info(`  Lantern data folder: ${DATA_DIR}`)
       server.middlewares.use(async (req, res, next) => {
         const url = req.url || ''
         if (!url.startsWith('/api/')) {
@@ -134,7 +134,7 @@ export function financeApiPlugin(): Plugin {
               res.statusCode = 404
               res.end(
                 JSON.stringify({
-                  error: `No data folder at ${DATA_DIR}. Run: python3 -m engine init --data "${DATA_DIR}" (or set MONEY_DATA_DIR).`,
+                  error: `No data folder at ${DATA_DIR}. Run: python3 -m engine init --data "${DATA_DIR}" (or set LANTERN_DATA_DIR).`,
                 }),
               )
               return

@@ -25,8 +25,30 @@ from datetime import date, timedelta
 from typing import Any
 
 KINDS = {"structural", "subscription", "bill", "banking", "spend"}
-SYMBOLS = {"USD": "$", "CAD": "$", "AUD": "$", "NZD": "$", "EUR": "€", "GBP": "£", "INR": "₹", "JPY": "¥"}
-MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+SYMBOLS = {
+    "USD": "$",
+    "CAD": "$",
+    "AUD": "$",
+    "NZD": "$",
+    "EUR": "€",
+    "GBP": "£",
+    "INR": "₹",
+    "JPY": "¥",
+}
+MONTHS = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+]
 
 
 def _money(v: float, currency: str, decimals: int = 0) -> str:
@@ -78,6 +100,9 @@ def _item(
         "logo": spec.get("logo", base.get("logo")),
         "defaultStatus": spec.get("defaultStatus") or base.get("defaultStatus", "open"),
     }
+    summary = _fmt(spec.get("summary"), vars_, base.get("summary", ""))
+    if summary:
+        out["summary"] = summary
     category = spec.get("category", base.get("category"))
     if category:
         out["category"] = category
@@ -140,6 +165,7 @@ def build(
             "kind": "structural",
             "annualSavings": round(fee),
             "monthlySavings": round(fee / 12, 1),
+            "summary": f"{_money(amount, currency)} converted · {len(fx_w)} trades",
             "detail": f"About {_money(fee, currency)} in fees on {_money(amount, currency)} converted ({len(fx_w)} conversions, {win.label}). Convert in bigger lumps or at a cheaper rate.",
             "merchant": None,
         }
@@ -167,6 +193,7 @@ def build(
             "kind": "banking",
             "annualSavings": round(total),
             "monthlySavings": round(total / 12, 1),
+            "summary": f"{_money(total, currency)} in fees · {len(fees)} charges",
             "detail": f"{_money(total, currency, 2)} in fees ({len(fees)} charges, {win.label}). A no-fee account would save it.",
             "merchant": fees[-1]["merchant"] if fees else None,
             "logo": account,
@@ -194,6 +221,7 @@ def build(
             "kind": "bill",
             "annualSavings": round(diff * 12),
             "monthlySavings": diff,
+            "summary": f"{_money(items[0]['amount'], currency, 2)} → {_money(items[-1]['amount'], currency, 2)}/mo",
             "detail": f"Went from {_money(items[0]['amount'], currency, 2)} to {_money(items[-1]['amount'], currency, 2)} a month by {_month(items[-1]['month'])}. Ask for the old rate or a promo.",
             "merchant": merchant,
         }
@@ -225,12 +253,19 @@ def build(
             "target": target,
             "year": win.label,
         }
+        if target is not None:
+            default_summary = f"Now {_money(latest, currency, 2)}/mo · target {_money(float(target), currency)}/mo"
+        elif spec.get("basis") == "sum":
+            default_summary = f"{_money(total, currency)} in {win.label}"
+        else:
+            default_summary = f"{_money(latest, currency, 2)}/mo · {len(items)} charges"
         base = {
             "id": f"sub-{_slug(merchant)}",
             "title": merchant,
             "kind": "subscription",
             "annualSavings": annual,
             "monthlySavings": monthly,
+            "summary": default_summary,
             "detail": f"{len(items)} charges, latest {_money(latest, currency, 2)}.",
             "merchant": merchant,
         }
@@ -313,12 +348,14 @@ def build(
             "merchants": top_label,
             "year": win.label,
         }
+        rate_label = f"{round(rate * 100, 1):g}%"
         base = {
             "id": f"spend-{_slug(spec.get('title') or top_label or 'tip')}",
             "title": spec.get("title") or f"Save on {top_label}",
             "kind": "spend",
             "annualSavings": annual,
             "monthlySavings": round(raw_save / 12, 1),
+            "summary": f"{_money(total, currency)} spent · {rate_label} back",
             "detail": f"{_money(total, currency)} across {len(matched)} charges ({top_label}).",
             "merchant": jump_merchant,
             "category": jump_category,
@@ -339,11 +376,14 @@ def build(
             "kind": spec.get("kind", "structural"),
             "annualSavings": spec.get("annualSavings", 0),
             "monthlySavings": spec.get("monthlySavings", round(annual / 12, 1)),
+            "summary": spec.get("summary", ""),
             "detail": spec.get("detail", ""),
             "merchant": spec.get("merchant"),
         }
         return _item(
-            {k: v for k, v in spec.items() if k not in ("title", "detail")}, base, {}
+            {k: v for k, v in spec.items() if k not in ("title", "summary", "detail")},
+            base,
+            {},
         )
 
     handlers = {

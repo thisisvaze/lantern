@@ -30,6 +30,8 @@ const LIFESTYLE_CATS = [
 export function SaveTab({ data, year, txns, onUpdateLeakStatus, onUpdateTrim, onJumpTx }: Props) {
   const [leakView, setLeakView] = useState<LeakView>('todo')
   const [spendView, setSpendView] = useState<LeakView>('todo')
+  const [showAllSpend, setShowAllSpend] = useState(false)
+  const [expandedItem, setExpandedItem] = useState<string | null>(null)
   const [recView, setRecView] = useState<'active' | 'all'>('active')
   const [expandedSub, setExpandedSub] = useState<string | null>(null)
 
@@ -77,12 +79,16 @@ export function SaveTab({ data, year, txns, onUpdateLeakStatus, onUpdateTrim, on
     const doneItems = [...groupedLeaks.done, ...groupedSpend.done]
     const todoAmt = todoItems.reduce((s, l) => s + l.annualSavings, 0)
     const doneAmt = doneItems.reduce((s, l) => s + l.annualSavings, 0)
+    const leakTodoAmt = groupedLeaks.todo.reduce((s, l) => s + l.annualSavings, 0)
+    const spendTodoAmt = groupedSpend.todo.reduce((s, l) => s + l.annualSavings, 0)
     const lifestyleAmt = lifestyleRows.reduce((s, r) => s + r.annualSave, 0)
     return {
       todoAmt,
       todoCount: todoItems.length,
       doneAmt,
       doneCount: doneItems.length,
+      leakTodoAmt,
+      spendTodoAmt,
       lifestyleAmt,
     }
   }, [groupedLeaks, groupedSpend, lifestyleRows])
@@ -144,103 +150,139 @@ export function SaveTab({ data, year, txns, onUpdateLeakStatus, onUpdateTrim, on
     }
 
     return items.map((leak) => {
+      const isOpen = expandedItem === leak.id
       const jumpFilter: TxFilterJump | null = leak.merchant
         ? { merchant: leak.merchant }
         : leak.category
           ? { category: leak.category }
           : null
+      const shortLine = leak.summary || leak.detail
 
       return (
-        <div
+        <Collapsible
           key={leak.id}
-          className="grid grid-cols-1 md:grid-cols-[1fr_auto_auto] items-center gap-4 px-[18px] py-[13px]"
+          open={isOpen}
+          onOpenChange={(open) => setExpandedItem(open ? leak.id : null)}
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <MerchantMark
-              merchant={leak.logo ?? leak.merchant}
-              category={
-                leak.category ||
-                (leak.kind === 'banking'
-                  ? 'Fees & Banking'
-                  : leak.kind === 'spend'
-                    ? 'Shopping'
-                    : 'Bills & Subs')
-              }
-              size={26}
-            />
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                {jumpFilter ? (
-                  <Button
-                    variant="link"
-                    className="text-[13.5px] font-bold text-foreground font-heading text-left"
-                    onClick={() => onJumpTx(jumpFilter)}
-                  >
-                    {leak.title}
-                  </Button>
-                ) : (
-                  <span className="text-[13.5px] font-bold text-foreground font-heading">
+          <CollapsibleTrigger className="flex items-center justify-between gap-3 px-[18px] py-2.5 w-full text-left bg-transparent border-0 cursor-pointer hover:bg-[var(--hover)] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              {isOpen ? (
+                <ChevronDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+              ) : (
+                <ChevronRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+              )}
+              <MerchantMark
+                merchant={leak.logo ?? leak.merchant}
+                category={
+                  leak.category ||
+                  (leak.kind === 'banking'
+                    ? 'Fees & Banking'
+                    : leak.kind === 'spend'
+                      ? 'Shopping'
+                      : 'Bills & Subs')
+                }
+                size={26}
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13.5px] font-semibold text-foreground font-heading truncate">
                     {leak.title}
                   </span>
+                  {view === 'done' && <Badge variant="success">Done</Badge>}
+                  {view === 'keep' && <Badge variant="secondary">Kept</Badge>}
+                </div>
+                {shortLine && (
+                  <div className="text-[12px] text-muted-foreground truncate mt-0.5 num">
+                    {shortLine}
+                  </div>
                 )}
-                {view === 'done' && <Badge variant="success">Done</Badge>}
-                {view === 'keep' && <Badge variant="secondary">Kept</Badge>}
               </div>
-              <div className="text-[12px] text-muted-foreground mt-0.5">{leak.detail}</div>
             </div>
-          </div>
 
-          <div className="text-left md:text-right whitespace-nowrap num">
-            <div
-              className={`text-[14px] font-[760] font-heading ${
-                view === 'keep' ? 'text-muted-foreground' : 'green'
-              }`}
-            >
-              {view === 'keep'
-                ? `${fmtMoney(leak.annualSavings)}/yr`
-                : `+${fmtMoney(leak.annualSavings)}/yr`}
-            </div>
-            <div className="text-[11.5px] text-muted-foreground">
-              {fmtMoney(leak.monthlySavings)}/mo
-            </div>
-          </div>
-
-          <div className="inline-flex items-center gap-1.5">
-            {view === 'todo' ? (
-              <>
-                <Button
-                  variant="success"
-                  size="xs"
-                  onClick={() => onUpdateLeakStatus(leak.id, 'done')}
-                >
-                  <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
-                  Done
-                </Button>
-                <Button
-                  variant="outline"
-                  size="xs"
-                  className="text-muted-foreground hover:text-foreground"
-                  onClick={() => onUpdateLeakStatus(leak.id, 'keep')}
-                >
-                  Keep
-                </Button>
-              </>
-            ) : (
-              <Button
-                variant="outline"
-                size="xs"
-                className="text-muted-foreground hover:text-foreground"
-                onClick={() => onUpdateLeakStatus(leak.id, 'open')}
+            <div className="text-right whitespace-nowrap num shrink-0">
+              <div
+                className={`text-[14px] font-[760] font-heading ${
+                  view === 'keep' ? 'text-muted-foreground' : 'green'
+                }`}
               >
-                <RotateCcw className="h-3 w-3" />
-                Undo
-              </Button>
-            )}
-          </div>
-        </div>
+                {view === 'keep'
+                  ? `${fmtMoney(leak.annualSavings)}/yr`
+                  : `+${fmtMoney(leak.annualSavings)}/yr`}
+              </div>
+              <div className="text-[11.5px] text-muted-foreground">
+                {fmtMoney(leak.monthlySavings)}/mo
+              </div>
+            </div>
+          </CollapsibleTrigger>
+
+          <CollapsibleContent>
+            <div className="bg-secondary px-[18px] pl-11 py-3 border-t border-[var(--border-subtle)] flex flex-col gap-2.5">
+              {leak.detail && (
+                <div className="text-[12.5px] text-[var(--ink-2)] leading-relaxed">
+                  {leak.detail}
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div className="inline-flex items-center gap-1.5">
+                  {view === 'todo' ? (
+                    <>
+                      <Button
+                        variant="success"
+                        size="xs"
+                        onClick={() => onUpdateLeakStatus(leak.id, 'done')}
+                      >
+                        <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                        Done
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="xs"
+                        className="text-muted-foreground hover:text-foreground"
+                        onClick={() => onUpdateLeakStatus(leak.id, 'keep')}
+                      >
+                        Keep
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      className="text-muted-foreground hover:text-foreground"
+                      onClick={() => onUpdateLeakStatus(leak.id, 'open')}
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      Undo
+                    </Button>
+                  )}
+                </div>
+                {jumpFilter && (
+                  <Button
+                    variant="link"
+                    className="text-[12px]"
+                    onClick={() => onJumpTx(jumpFilter)}
+                  >
+                    View transactions →
+                  </Button>
+                )}
+              </div>
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
       )
     })
   }
+
+  const showSpendTabs = groupedSpend.done.length > 0 || groupedSpend.keep.length > 0
+  const activeSpendView: LeakView = showSpendTabs ? spendView : 'todo'
+  const allSpendInView = groupedSpend[activeSpendView]
+  const SPEND_PREVIEW = 4
+  const collapseSpend =
+    activeSpendView === 'todo' && !showAllSpend && allSpendInView.length > SPEND_PREVIEW
+  const visibleSpend = collapseSpend ? allSpendInView.slice(0, SPEND_PREVIEW) : allSpendInView
+  const hiddenSpendCount = allSpendInView.length - visibleSpend.length
+  const hiddenSpendTotal = collapseSpend
+    ? allSpendInView.slice(SPEND_PREVIEW).reduce((s, l) => s + l.annualSavings, 0)
+    : 0
 
   return (
     <>
@@ -265,7 +307,7 @@ export function SaveTab({ data, year, txns, onUpdateLeakStatus, onUpdateTrim, on
           className="stat-cell clickable"
           onClick={() => {
             setLeakView('done')
-            setSpendView('done')
+            if (groupedSpend.done.length > 0) setSpendView('done')
           }}
           role="button"
           tabIndex={0}
@@ -288,7 +330,14 @@ export function SaveTab({ data, year, txns, onUpdateLeakStatus, onUpdateTrim, on
 
       <Card>
         <CardHeader>
-          <CardTitle>Savings checklist</CardTitle>
+          <div className="flex items-center gap-3">
+            <CardTitle>Savings checklist</CardTitle>
+            {summary.leakTodoAmt > 0 && (
+              <CardDescription className="num green font-semibold">
+                +{fmtMoney(summary.leakTodoAmt)}/yr
+              </CardDescription>
+            )}
+          </div>
           <Tabs value={leakView} onValueChange={(v) => setLeakView(v as LeakView)}>
             <TabsList>
               <TabsTrigger value="todo">
@@ -312,27 +361,47 @@ export function SaveTab({ data, year, txns, onUpdateLeakStatus, onUpdateTrim, on
       {hasSpend && (
         <Card>
           <CardHeader>
-            <CardTitle>Spend smarter</CardTitle>
-            <Tabs value={spendView} onValueChange={(v) => setSpendView(v as LeakView)}>
-              <TabsList>
-                <TabsTrigger value="todo">
-                  To do <span className="opacity-65 num">{groupedSpend.todo.length}</span>
-                </TabsTrigger>
-                <TabsTrigger value="done">
-                  Done <span className="opacity-65 num">{groupedSpend.done.length}</span>
-                </TabsTrigger>
-                <TabsTrigger value="keep">
-                  Kept <span className="opacity-65 num">{groupedSpend.keep.length}</span>
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
+            <div className="flex items-center gap-3">
+              <CardTitle>Spend smarter</CardTitle>
+              {summary.spendTodoAmt > 0 && (
+                <CardDescription className="num green font-semibold">
+                  +{fmtMoney(summary.spendTodoAmt)}/yr
+                </CardDescription>
+              )}
+            </div>
+            {showSpendTabs && (
+              <Tabs value={activeSpendView} onValueChange={(v) => setSpendView(v as LeakView)}>
+                <TabsList>
+                  <TabsTrigger value="todo">
+                    To do <span className="opacity-65 num">{groupedSpend.todo.length}</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="done">
+                    Done <span className="opacity-65 num">{groupedSpend.done.length}</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="keep">
+                    Kept <span className="opacity-65 num">{groupedSpend.keep.length}</span>
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+            )}
           </CardHeader>
 
           <div className="divide-y divide-[var(--border-subtle)]">
             {renderRows(
-              groupedSpend[spendView],
-              spendView,
+              visibleSpend,
+              activeSpendView,
               'All caught up — no open spending tips left.',
+            )}
+            {activeSpendView === 'todo' && allSpendInView.length > SPEND_PREVIEW && (
+              <button
+                type="button"
+                className="w-full px-[18px] py-2.5 text-[12px] text-muted-foreground hover:text-foreground hover:bg-[var(--hover)] bg-transparent border-0 cursor-pointer flex items-center justify-center gap-1.5 transition-colors num"
+                onClick={() => setShowAllSpend((v) => !v)}
+              >
+                {showAllSpend
+                  ? 'Show fewer'
+                  : `Show ${hiddenSpendCount} more (+${fmtMoney(hiddenSpendTotal)}/yr)`}
+              </button>
             )}
           </div>
         </Card>

@@ -15,8 +15,8 @@ REPO = Path(__file__).resolve().parent.parent
 
 
 def make_data(config: dict, files: dict[str, str]) -> Path:
-    d = Path(tempfile.mkdtemp(prefix="money-test-"))
-    (d / "money.config.json").write_text(json.dumps(config), encoding="utf-8")
+    d = Path(tempfile.mkdtemp(prefix="lantern-test-"))
+    (d / "lantern.config.json").write_text(json.dumps(config), encoding="utf-8")
     for rel, text in files.items():
         p = d / rel
         p.parent.mkdir(parents=True, exist_ok=True)

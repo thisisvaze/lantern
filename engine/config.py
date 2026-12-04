@@ -2,9 +2,9 @@
 
 Data folder resolution (first match wins):
   1. --data <dir> on the command line
-  2. MONEY_DATA_DIR environment variable
-  3. "dataDir" in money.local.json at the repo root (gitignored)
-  4. ~/Money
+  2. LANTERN_DATA_DIR environment variable
+  3. "dataDir" in lantern.local.json at the repo root (gitignored)
+  4. ~/Lantern
 """
 
 from __future__ import annotations
@@ -17,12 +17,12 @@ from typing import Any
 
 REPO_DIR = Path(__file__).resolve().parent.parent
 ENGINE_DIR = REPO_DIR / "engine"
-LOCAL_CONFIG = REPO_DIR / "money.local.json"
+LOCAL_CONFIG = REPO_DIR / "lantern.local.json"
 
-CONFIG_NAME = "money.config.json"
+CONFIG_NAME = "lantern.config.json"
 RULES_NAME = "rules.json"
 LEARNED_NAME = "merchant-categories.json"
-STATE_NAME = ".money"
+STATE_NAME = ".lantern"
 
 DEFAULT_CONFIG: dict[str, Any] = {
     "profile": {
@@ -80,7 +80,7 @@ def _expand(p: str | Path) -> Path:
 def resolve_data_dir(cli_value: str | None = None) -> Path:
     if cli_value:
         return _expand(cli_value)
-    env = os.environ.get("MONEY_DATA_DIR")
+    env = os.environ.get("LANTERN_DATA_DIR")
     if env:
         return _expand(env)
     if LOCAL_CONFIG.exists():
@@ -91,7 +91,7 @@ def resolve_data_dir(cli_value: str | None = None) -> Path:
                 return (p if p.is_absolute() else REPO_DIR / p).resolve()
         except (OSError, json.JSONDecodeError):
             pass
-    return _expand("~/Money")
+    return _expand("~/Lantern")
 
 
 def deep_merge(base: dict[str, Any], over: dict[str, Any]) -> dict[str, Any]:
