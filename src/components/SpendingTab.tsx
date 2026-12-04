@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
-import { ArrowDown, ArrowRight, ArrowUp, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, X } from 'lucide-react'
 import type { FinancePayload, Transaction, TxFilterJump, YearFilter } from '../types'
 import { dayLabel, fmtCompact, fmtMoney, monthLabel, monthYearLabel } from '../format'
 import { CategoryBadge, CategoryIcon, getCategoryColor, MerchantMark } from './Icons'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
@@ -196,11 +197,13 @@ export function SpendingTab({ data, year, txns, state, onChange, onSelectYear, o
           onJumpTx={onJumpTx}
         />
         <TopMerchants
+          year={year}
           txns={activeCategory ? monthTxns.filter((t) => t.category === activeCategory) : monthTxns}
           activeCategory={activeCategory}
           activeMerchant={activeMerchant}
           activeMonth={activeMonth}
           onPickMerchant={pickMerchant}
+          onSelectMonth={selectMonth}
           onJumpTx={onJumpTx}
         />
       </section>
@@ -767,21 +770,42 @@ function MonthGrid({
 
 /* ---------- The biggest merchants for the picked category and month. ---------- */
 
+const TX_PREVIEW = 15
+
 function TopMerchants({
+  year,
   txns,
   activeCategory,
   activeMerchant,
   activeMonth,
   onPickMerchant,
+  onSelectMonth,
   onJumpTx,
 }: {
+  year: YearFilter
   txns: Transaction[]
   activeCategory: string | null
   activeMerchant: string | null
   activeMonth: string | null
   onPickMerchant: (merchant: string | null) => void
+  onSelectMonth: (month: string | null) => void
   onJumpTx: (filter: TxFilterJump) => void
 }) {
+  const [mode, setMode] = useState<'txns' | 'merchants'>('txns')
+  const [showAll, setShowAll] = useState(false)
+
+  const hasFilter = Boolean(activeCategory || activeMonth)
+
+  useEffect(() => {
+    setShowAll(false)
+  }, [activeCategory, activeMerchant, activeMonth, mode])
+
+  useEffect(() => {
+    if (!hasFilter && !activeMerchant) setMode('txns')
+  }, [hasFilter, activeMerchant])
+
+  const showTxns = Boolean(activeMerchant) || (hasFilter && mode === 'txns')
+
   const merchants = useMemo(() => {
     const map = new Map<string, { total: number; count: number; category: string }>()
     for (const t of txns) {
@@ -797,27 +821,206 @@ function TopMerchants({
       .slice(0, MAX_MERCHANTS)
   }, [txns])
 
-  const hasPicked = activeMerchant ? merchants.some((m) => m.merchant === activeMerchant) : false
+  const filteredTxns = useMemo(() => {
+    if (!showTxns) return []
+    const list = activeMerchant ? txns.filter((t) => t.merchant === activeMerchant) : txns
+    return [...list].sort(
+      (a, b) => b.date.localeCompare(a.date) || Math.abs(b.amount) - Math.abs(a.amount),
+    )
+  }, [txns, showTxns, activeMerchant])
+
+  const filteredTotal = useMemo(
+    () => filteredTxns.reduce((s, t) => s + t.amount, 0),
+    [filteredTxns],
+  )
+
+  const merchantCategory = filteredTxns[0]?.category || activeCategory || 'Other'
+
+  if (showTxns) {
+    const visible = showAll ? filteredTxns : filteredTxns.slice(0, TX_PREVIEW)
+    const hidden = filteredTxns.length - visible.length
+    const openAll = () =>
+      onJumpTx({
+        category: activeCategory || undefined,
+        merchant: activeMerchant || undefined,
+        month: activeMonth || undefined,
+      })
+
+    return (
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2 min-w-0">
+            {activeMerchant ? (
+              <>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="-ml-1.5 h-6 w-6 text-muted-foreground hover:text-foreground shrink-0"
+                  onClick={() => onPickMerchant(null)}
+                  title={hasFilter && mode === 'txns' ? 'Back to transactions' : 'Back to top merchants'}
+                  aria-label={hasFilter && mode === 'txns' ? 'Back to transactions' : 'Back to top merchants'}
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                </Button>
+                <MerchantMark
+                  key={activeMerchant}
+                  merchant={activeMerchant}
+                  category={merchantCategory}
+                  size={20}
+                />
+                <CardTitle className="truncate">{activeMerchant}</CardTitle>
+              </>
+            ) : (
+              <>
+                <CardTitle className="shrink-0">Transactions</CardTitle>
+                <CardDescription className="num truncate">
+                  {filteredTxns.length} · <strong className="text-foreground">{fmtMoney(filteredTotal, 2)}</strong>
+                </CardDescription>
+              </>
+            )}
+          </div>
+
+          {activeMerchant ? (
+            <CardDescription className="num whitespace-nowrap shrink-0">
+              {filteredTxns.length} {filteredTxns.length === 1 ? 'txn' : 'txns'} ·{' '}
+              <strong className="text-foreground">{fmtMoney(filteredTotal, 2)}</strong>
+            </CardDescription>
+          ) : (
+            <Tabs value={mode} onValueChange={(v) => setMode(v as 'txns' | 'merchants')}>
+              <TabsList>
+                <TabsTrigger value="txns">Txns</TabsTrigger>
+                <TabsTrigger value="merchants">Merchants</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
+        </CardHeader>
+
+        {filteredTxns.length === 0 ? (
+          <CardContent className="text-[12.5px] text-muted-foreground flex items-center justify-between gap-2">
+            <span>
+              No {activeMerchant ? `${activeMerchant} ` : activeCategory ? `${activeCategory} ` : ''}charges
+              {activeMonth ? ` in ${monthYearLabel(activeMonth)}` : ''}.
+            </span>
+            {activeMonth && (
+              <Button variant="link" className="text-[12px]" onClick={() => onSelectMonth(null)}>
+                All months
+              </Button>
+            )}
+          </CardContent>
+        ) : (
+          <div className="divide-y divide-[var(--border-subtle)]">
+            {visible.map((t) => {
+              const detail =
+                t.itemDetail || (t.raw.toLowerCase() !== t.merchant.toLowerCase() ? t.raw : null)
+              const shareLabel =
+                t.share !== undefined
+                  ? Math.abs(t.share - 1 / 3) < 0.002
+                    ? '1/3'
+                    : `${Math.round(t.share * 100)}%`
+                  : null
+
+              return (
+                <div
+                  key={t.id}
+                  className="flex items-start justify-between gap-3 px-[18px] py-2.5"
+                >
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    {!activeMerchant && (
+                      <div className="mt-0.5 shrink-0">
+                        <MerchantMark merchant={t.merchant} category={t.category} size={22} />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {!activeMerchant && (
+                          <span className="font-semibold text-[13px] text-foreground truncate">
+                            {t.merchant}
+                          </span>
+                        )}
+                        <span
+                          className={`num whitespace-nowrap ${
+                            activeMerchant
+                              ? 'font-semibold text-[12.5px] text-foreground'
+                              : 'text-[11.5px] text-muted-foreground'
+                          }`}
+                        >
+                          {dayLabel(t.date, year === 'all')}
+                        </span>
+                        <span className="text-[11.5px] text-muted-foreground truncate">
+                          · {t.account}
+                        </span>
+                        {t.foreign && (
+                          <Badge variant="secondary" className="num">
+                            {t.foreign}
+                          </Badge>
+                        )}
+                        {t.tag && <Badge variant="secondary">{t.tag}</Badge>}
+                        {shareLabel && <Badge variant="secondary">{shareLabel}</Badge>}
+                      </div>
+                      {detail && (
+                        <div className="text-[11.5px] text-muted-foreground truncate mt-0.5">
+                          {detail}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <span className={`font-[680] text-[13px] num shrink-0 ${t.amount < 0 ? 'green' : ''}`}>
+                    {fmtMoney(t.amount, 2)}
+                  </span>
+                </div>
+              )
+            })}
+
+            {hidden > 0 && (
+              <button
+                type="button"
+                className="w-full px-[18px] py-2.5 text-[12px] text-muted-foreground hover:text-foreground hover:bg-[var(--hover)] bg-transparent border-0 cursor-pointer text-center transition-colors num"
+                onClick={() => setShowAll(true)}
+              >
+                Show {hidden} more
+              </button>
+            )}
+
+            <div className="px-[18px] py-2 flex justify-end">
+              <Button variant="link" className="text-[12px]" onClick={openAll}>
+                Edit in Transactions →
+              </Button>
+            </div>
+          </div>
+        )}
+      </Card>
+    )
+  }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Top merchants</CardTitle>
-        <CardDescription className="num">{txns.length} txns</CardDescription>
+        <div className="flex items-center gap-2 min-w-0">
+          <CardTitle className="shrink-0">Top merchants</CardTitle>
+          {hasFilter && <CardDescription className="num">{txns.length} txns</CardDescription>}
+        </div>
+        {hasFilter ? (
+          <Tabs value={mode} onValueChange={(v) => setMode(v as 'txns' | 'merchants')}>
+            <TabsList>
+              <TabsTrigger value="txns">Txns</TabsTrigger>
+              <TabsTrigger value="merchants">Merchants</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        ) : (
+          <CardDescription className="num">{txns.length} txns</CardDescription>
+        )}
       </CardHeader>
       <div className="divide-y divide-[var(--border-subtle)]">
         {merchants.map((m) => {
-          const isPicked = activeMerchant === m.merchant
-          const pick = () => onPickMerchant(isPicked ? null : m.merchant)
+          const pick = () => onPickMerchant(m.merchant)
           return (
             <div
               key={m.merchant}
-              className={`merch-row ${isPicked ? 'picked' : hasPicked ? 'dimmed' : ''}`}
+              className="merch-row"
               onClick={pick}
               onKeyDown={onActivateKey(pick)}
               role="button"
               tabIndex={0}
-              aria-pressed={isPicked}
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <MerchantMark merchant={m.merchant} category={m.category} size={26} />
