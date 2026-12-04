@@ -16,6 +16,8 @@ export interface Transaction {
   itemDetail?: string | null
   tag?: string | null
   biz?: boolean
+  /** Date the return settled, when this purchase or refund cancels out another. Not spending. */
+  returned?: string | null
   source: string
 }
 

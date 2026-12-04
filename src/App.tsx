@@ -265,6 +265,13 @@ export default function App() {
     return data.transactions.filter((t) => t.year === yrNum)
   }, [data, year])
 
+  // Returned purchases and their refunds cancel out: Transactions lists them, spending views skip them
+  const spendData = useMemo(
+    () => (data ? { ...data, transactions: data.transactions.filter((t) => !t.returned) } : null),
+    [data],
+  )
+  const spendTxns = useMemo(() => yearTxns.filter((t) => !t.returned), [yearTxns])
+
   const openSavingsCount = useMemo(() => {
     if (!data) return 0
     const leakStatus = data.settings.leakStatus || {}
@@ -564,9 +571,9 @@ export default function App() {
 
         {data && tab === 'spending' && (
           <SpendingTab
-            data={data}
+            data={spendData!}
             year={year}
-            txns={yearTxns}
+            txns={spendTxns}
             state={{ category: txFilter.category, month: txFilter.month, view: view || 'list' }}
             onChange={handleSpendingChange}
             onSelectYear={handleSelectYear}
@@ -576,9 +583,9 @@ export default function App() {
 
         {data && tab === 'save' && (
           <SaveTab
-            data={data}
+            data={spendData!}
             year={year}
-            txns={yearTxns}
+            txns={spendTxns}
             onUpdateLeakStatus={handleUpdateLeakStatus}
             onUpdateTrim={handleUpdateTrim}
             onJumpTx={handleJumpTx}
