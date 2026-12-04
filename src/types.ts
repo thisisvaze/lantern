@@ -126,7 +126,7 @@ export interface BusinessConfig {
   enabled: boolean
   /** Short label for business expenses, e.g. "Business", "T2125", "Schedule C". */
   label: string
-  /** Heading for the business card on the Plan tab (defaults to label), e.g. "Sole prop · T2125". */
+  /** Longer name (defaults to label), e.g. "Sole prop · T2125". */
   title?: string | null
   /** Sales tax you can claim back on business expenses, e.g. "HST", "GST", "VAT". Null hides it. */
   salesTaxLabel: string | null

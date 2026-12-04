@@ -707,11 +707,6 @@ button.mx-cell:focus-visible {
   overflow: hidden;
 }
 
-.mark.fallback {
-  background: var(--surface-2);
-  border-color: var(--border-subtle);
-}
-
 .mark img {
   display: block;
   object-fit: contain;

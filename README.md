@@ -6,11 +6,11 @@ A local spending dashboard you set up by handing your bank statements to an AI a
 
 ## What it shows
 
-- **Overview** - what you spent each month, one chart, and where it went
-- **Trends** - each category month by month, and this year against last year
+- **Spending** - what you spent this year against last, each month, and where it went, as a list or category by month
 - **Save** - subscriptions, price jumps, bank and currency conversion fees, plus your own checklist of things to cut
-- **Transactions** - search everything, fix a category once and it sticks, tag business expenses
+- **Transactions** - search everything, fix a category once and it sticks, tag business expenses and export them with the sales tax you can claim back
 - **Plan** - income against rent, spending and tax set-aside, with your own key dates and notes
+- **Data** (the gear) - your data folder, what each account loaded, and whether statement totals match
 
 ## Set it up with an agent
 
