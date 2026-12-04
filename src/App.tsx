@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Monitor, Moon, RefreshCw, Sun } from 'lucide-react'
+import { Monitor, Moon, RefreshCw, Settings, Sun } from 'lucide-react'
 import { toast } from 'sonner'
 import type {
   FinancePayload,
@@ -14,6 +14,7 @@ import { SpendingTab } from './components/SpendingTab'
 import { SaveTab } from './components/SaveTab'
 import { TransactionsTab } from './components/TransactionsTab'
 import { PlanTab } from './components/PlanTab'
+import { DataTab } from './components/DataTab'
 import { fmtMoney, setMoneyFormat } from './format'
 import { setMerchantDomains, LanternIcon } from './components/Icons'
 import { Button } from '@/components/ui/button'
@@ -31,18 +32,20 @@ const NAV_TABS: [TabId, string][] = [
   ['transactions', 'Transactions'],
   ['plan', 'Plan'],
 ]
-const VALID_TABS: TabId[] = NAV_TABS.map(([id]) => id)
-const DEFAULT_TAB: TabId = 'spending'
+// Data opens from the gear button, not the nav
+const VALID_TABS: TabId[] = [...NAV_TABS.map(([id]) => id), 'data']
 const MAX_YEAR_TABS = 3
 const TAB_TITLES: Record<TabId, string> = {
   spending: 'Lantern · Spending',
   save: 'Lantern · Save',
   transactions: 'Lantern · Transactions',
   plan: 'Lantern · Plan',
+  data: 'Lantern · Data',
 }
 
 interface RouteState {
-  tab: TabId
+  /** Null until the URL names a tab; App then opens Spending, or Data while there are no statements. */
+  tab: TabId | null
   /** Empty until the URL names a year; App then shows the newest year in the data. */
   year: YearFilter
   tx: TxFilterJump
@@ -60,12 +63,12 @@ function readRouteFromUrl(): RouteState {
   const params = new URLSearchParams(window.location.search)
   const rawTab = params.get('tab')
   const rawYear = params.get('year')
-  const tab: TabId =
+  const tab: TabId | null =
     rawTab === 'overview' || rawTab === 'trends'
       ? 'spending'
       : rawTab && VALID_TABS.includes(rawTab as TabId)
         ? (rawTab as TabId)
-        : DEFAULT_TAB
+        : null
   let year: YearFilter = rawYear && (rawYear === 'all' || /^\d{4}$/.test(rawYear)) ? rawYear : ''
 
   const scopeRaw = params.get('scope')
@@ -81,7 +84,7 @@ function readRouteFromUrl(): RouteState {
   }
 
   let focus = params.get('focus') || undefined
-  if (tab === 'spending') {
+  if (tab === 'spending' || tab === null) {
     // An Overview pick (category, month) becomes that category in that month's year
     focus = focus || tx.category
     if (!year && tx.month && /^\d{4}-\d{2}$/.test(tx.month)) year = tx.month.slice(0, 4)
@@ -90,12 +93,13 @@ function readRouteFromUrl(): RouteState {
   return { tab, year, tx, focus }
 }
 
-function buildUrl(route: RouteState, defaultYear: YearFilter): string {
+function buildUrl(route: RouteState, defaultYear: YearFilter, defaultTab: TabId): string {
   const params = new URLSearchParams()
-  if (route.tab !== DEFAULT_TAB) params.set('tab', route.tab)
+  const tab = route.tab ?? defaultTab
+  if (tab !== defaultTab) params.set('tab', tab)
   if (route.year && route.year !== defaultYear) params.set('year', route.year)
-  if (route.tab === 'spending' && route.focus) params.set('focus', route.focus)
-  if (route.tab === 'transactions') {
+  if (tab === 'spending' && route.focus) params.set('focus', route.focus)
+  if (tab === 'transactions') {
     const q = route.tx.query || route.tx.merchant
     if (q) params.set('q', q)
     if (route.tx.category && route.tx.category !== 'all') params.set('category', route.tx.category)
@@ -136,7 +140,9 @@ export default function App() {
   // Any year in the data opens (a Spending year column can lead to a short one); only longer ones get a button
   const knownYear = route.year === 'all' || (data?.years.some((y) => String(y) === route.year) ?? false)
   const year: YearFilter = knownYear ? route.year : data ? defaultYear : route.year
-  const { tab, tx: txFilter, focus } = route
+  const defaultTab: TabId = data?.transactions.length === 0 ? 'data' : 'spending'
+  const tab: TabId = route.tab ?? defaultTab
+  const { tx: txFilter, focus } = route
 
   const yearTabs = useMemo(() => {
     const shown = yearOptions.slice(0, MAX_YEAR_TABS)
@@ -147,7 +153,7 @@ export default function App() {
   const navigate = useCallback(
     (next: RouteState, opts?: { replace?: boolean; scrollTop?: boolean }) => {
       setRoute(next)
-      const nextUrl = buildUrl(next, defaultYear)
+      const nextUrl = buildUrl(next, defaultYear, defaultTab)
       const curUrl = `${window.location.pathname}${window.location.search}`
       if (nextUrl !== curUrl) {
         if (opts?.replace) window.history.replaceState(null, '', nextUrl)
@@ -157,7 +163,7 @@ export default function App() {
         window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
       }
     },
-    [defaultYear],
+    [defaultYear, defaultTab],
   )
 
   useEffect(() => {
@@ -167,8 +173,8 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (data && isLegacyUrl()) window.history.replaceState(null, '', buildUrl(route, defaultYear))
-  }, [data, route, defaultYear])
+    if (data && isLegacyUrl()) window.history.replaceState(null, '', buildUrl(route, defaultYear, defaultTab))
+  }, [data, route, defaultYear, defaultTab])
 
   useEffect(() => {
     document.title = TAB_TITLES[tab]
@@ -453,7 +459,7 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2">
-            {yearOptions.length > 0 && tab !== 'plan' && (
+            {yearOptions.length > 0 && tab !== 'plan' && tab !== 'data' && (
               <Tabs value={year} onValueChange={(v) => handleSelectYear(v)}>
                 <TabsList>
                   {yearTabs.map((y) => (
@@ -480,6 +486,22 @@ export default function App() {
               <TooltipContent>
                 {refreshing ? 'Scanning statement files…' : 'Re-scan statement files'}
               </TooltipContent>
+            </Tooltip>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className={tab === 'data' ? 'bg-accent' : undefined}
+                  onClick={() => handleSelectTab('data')}
+                  aria-label="Data"
+                  aria-current={tab === 'data' ? 'page' : undefined}
+                >
+                  <Settings className="h-3.5 w-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Data folder and statements</TooltipContent>
             </Tooltip>
 
             <Tooltip>
@@ -565,7 +587,11 @@ export default function App() {
           <PlanTab data={data} onUpdatePlan={handleUpdatePlan} />
         )}
 
-        {data && (
+        {data && tab === 'data' && (
+          <DataTab data={data} refreshing={refreshing} onRefresh={() => loadData(true)} />
+        )}
+
+        {data && tab !== 'data' && (
           <div className="flex flex-wrap justify-between gap-2 px-0.5 py-1 text-[11.5px] text-muted-foreground num">
             <span>
               {yearTxns.length} of {data.transactions.length} transactions · updated{' '}

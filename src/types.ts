@@ -167,7 +167,7 @@ export interface FinancePayload {
   settings: UserSettings
 }
 
-export type TabId = 'spending' | 'save' | 'transactions' | 'plan'
+export type TabId = 'spending' | 'save' | 'transactions' | 'plan' | 'data'
 /** A four-digit year as a string (e.g. "2026") or "all". */
 export type YearFilter = string
 
