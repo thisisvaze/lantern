@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronRight } from 'lucide-react'
 import type { FinancePayload, Transaction, TxFilterJump, YearFilter } from '../types'
-import { dayLabel, fmtCompact, fmtMoney, fmtNumber, monthLabel, monthYearLabel, withCurrency } from '../format'
+import { dayLabel, fmtCompact, fmtMoney, monthLabel, monthYearLabel } from '../format'
 import { CategoryBadge, getCategoryColor, MerchantMark } from './Icons'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -30,13 +30,9 @@ const EX_TRAVEL = 'ex-travel'
 const REST = '__rest__'
 const MAX_GRID_ROWS = 12
 const MONTHS_12 = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12']
-const DAY_MS = 86400000
 
-// Day-of-year on a leap calendar, so both years share one 366-slot axis.
+// Day-of-year on a leap calendar, so both years are cut at the same day.
 const MONTH_OFFSETS = [0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335]
-const DAYS = 366
-
-const toMs = (date: string) => Date.parse(`${date}T00:00:00Z`)
 
 function dayIndex(date: string): number {
   return MONTH_OFFSETS[Number(date.slice(5, 7)) - 1] + Number(date.slice(8, 10)) - 1
@@ -48,23 +44,10 @@ function dayIndexLabel(i: number): string {
   return dayLabel(`2024-${MONTHS_12[m]}-${String(i - MONTH_OFFSETS[m] + 1).padStart(2, '0')}`)
 }
 
-function running(daily: number[]): number[] {
-  let sum = 0
-  return daily.map((v) => (sum += v))
-}
-
-function niceStep(raw: number): number {
-  const pow = Math.pow(10, Math.floor(Math.log10(Math.max(raw, 1))))
-  const n = raw / pow
-  return (n < 1.5 ? 1 : n < 3.5 ? 2 : n < 7.5 ? 5 : 10) * pow
-}
-
 export function TrendsTab({ data, year, txns, focus: rawFocus, onChangeFocus, onJumpTx }: Props) {
   const focus =
     rawFocus === ALL || rawFocus === EX_TRAVEL || data.categories.includes(rawFocus) ? rawFocus : ALL
   const focusCategory = focus === ALL || focus === EX_TRAVEL ? null : focus
-  // "This year" colour: ink across categories, the category's own colour once inside one.
-  const color = focusCategory ? getCategoryColor(focusCategory) : 'var(--ink-2)'
 
   const { scoped, allScoped } = useMemo(() => {
     const match = (t: Transaction) =>
@@ -115,10 +98,8 @@ export function TrendsTab({ data, year, txns, focus: rawFocus, onChangeFocus, on
         txns={allScoped}
         span={span}
         first={range.first}
-        last={range.last}
         focus={focus}
         focusCategory={focusCategory}
-        color={color}
         onChangeFocus={onChangeFocus}
       />
       <MonthGrid
@@ -133,99 +114,38 @@ export function TrendsTab({ data, year, txns, focus: rawFocus, onChangeFocus, on
   )
 }
 
-/* ---------- One number, one line. Hovering the line moves the number. ---------- */
+/* ---------- One number: spent so far, against the same point last year. ---------- */
 
 function Hero({
   txns,
   span,
   first,
-  last,
   focus,
   focusCategory,
-  color,
   onChangeFocus,
 }: {
   txns: Transaction[]
   span: Span | null
   first: string
-  last: string
   focus: string
   focusCategory: string | null
-  color: string
   onChangeFocus: (focus: string, replace?: boolean) => void
 }) {
-  const [hover, setHover] = useState<number | null>(null)
-
-  const pace = useMemo(() => {
-    let cur: number[]
-    let prev: number[] | null = null
-    let ticks: { at: number; label: string }[]
-    let dateLabel: (i: number) => string
-
-    if (span) {
-      const curDaily = new Array<number>(DAYS).fill(0)
-      const prevDaily = new Array<number>(DAYS).fill(0)
-      for (const t of txns) {
-        if (t.year === span.cur) curDaily[dayIndex(t.date)] += t.amount
-        else if (t.year === span.prev) prevDaily[dayIndex(t.date)] += t.amount
-      }
-      cur = running(curDaily.slice(0, span.cutoffDay + 1))
-      if (span.prev !== null) prev = running(prevDaily)
-      ticks = MONTH_OFFSETS.map((at, m) => ({ at, label: monthLabel(`2024-${MONTHS_12[m]}`) }))
-      dateLabel = dayIndexLabel
-    } else {
-      // All time: one continuous line from the first statement to the last.
-      const t0 = toMs(first)
-      const daily = new Array<number>(Math.round((toMs(last) - t0) / DAY_MS) + 1).fill(0)
-      for (const t of txns) daily[Math.round((toMs(t.date) - t0) / DAY_MS)] += t.amount
-      cur = running(daily)
-      ticks = []
-      for (let y = Number(first.slice(0, 4)); y <= Number(last.slice(0, 4)); y++) {
-        for (const m of ['01', '07']) {
-          const at = Math.round((toMs(`${y}-${m}-01`) - t0) / DAY_MS)
-          if (at >= 0 && at < daily.length) ticks.push({ at, label: monthYearLabel(`${y}-${m}`) })
-        }
-      }
-      dateLabel = (i) => dayLabel(new Date(t0 + i * DAY_MS).toISOString().slice(0, 10), true)
+  const { value, before } = useMemo(() => {
+    if (!span) return { value: txns.reduce((s, t) => s + t.amount, 0), before: null }
+    let cur = 0
+    let prev = 0
+    for (const t of txns) {
+      if (dayIndex(t.date) > span.cutoffDay) continue
+      if (t.year === span.cur) cur += t.amount
+      else if (t.year === span.prev) prev += t.amount
     }
-
-    const slots = Math.max(1, (span ? DAYS : cur.length) - 1)
-    const all = prev ? [...cur, ...prev] : cur
-    const lo = Math.min(0, ...all)
-    const hi = Math.max(1, ...all) * 1.08
-    const y = (v: number) => 100 - ((v - lo) / (hi - lo)) * 100
-    const x = (i: number) => (i / slots) * 100
-    const path = (pts: number[]) => pts.map((v, i) => `${i ? 'L' : 'M'}${i} ${y(v).toFixed(2)}`).join('')
-    const step = niceStep(hi / 3.2)
-    const grid: number[] = []
-    for (let v = step; y(v) > 9; v += step) grid.push(v)
-    return {
-      cur,
-      prev,
-      ticks,
-      dateLabel,
-      slots,
-      x,
-      y,
-      grid,
-      end: cur.length - 1,
-      curPath: path(cur),
-      prevPath: prev ? path(prev) : null,
-    }
-  }, [txns, span, first, last])
-
-  const at = hover === null ? pace.end : Math.min(hover, pace.end)
-  const value = pace.cur[at]
-  const before = pace.prev ? pace.prev[at] : null
+    return { value: cur, before: span.prev !== null ? prev : null }
+  }, [txns, span])
   const delta = before === null ? null : value - before
 
   const subject = focusCategory ? `Spent on ${focusCategory}` : 'Spent'
-  const label =
-    hover !== null
-      ? `${subject} by ${pace.dateLabel(at)}`
-      : span
-        ? `${subject} in ${span.cur}`
-        : `${subject} since ${monthYearLabel(first.slice(0, 7))}`
+  const label = span ? `${subject} in ${span.cur}` : `${subject} since ${monthYearLabel(first.slice(0, 7))}`
 
   return (
     <Card>
@@ -252,14 +172,12 @@ function Hero({
                     {delta > 0 ? ' more than' : ' less than'}
                   </>
                 )}{' '}
-                {hover !== null || span.partial ? `by ${dayIndexLabel(at)}, ${span.prev}` : `in ${span.prev}`}
+                {span.partial ? `by ${dayIndexLabel(span.cutoffDay)}, ${span.prev}` : `in ${span.prev}`}
               </div>
             )}
           </div>
-          <div className="hero-side">
-            {focusCategory ? (
-              <span />
-            ) : (
+          {!focusCategory && (
+            <div className="hero-side">
               <Tabs
                 value={focus === EX_TRAVEL ? 'ex' : 'all'}
                 onValueChange={(v) => onChangeFocus(v === 'ex' ? EX_TRAVEL : ALL, true)}
@@ -269,55 +187,8 @@ function Hero({
                   <TabsTrigger value="ex">Ex-travel</TabsTrigger>
                 </TabsList>
               </Tabs>
-            )}
-            {span && span.prev !== null && (
-              <div className="hero-key num">
-                <span className="yr-key">
-                  <i style={{ background: color }} />
-                  {span.cur}
-                </span>
-                <span className="yr-key">
-                  <i style={{ background: 'var(--prev)' }} />
-                  {span.prev}
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div
-          className="pace"
-          onMouseMove={(e) => {
-            const box = e.currentTarget.getBoundingClientRect()
-            const i = Math.round(((e.clientX - box.left) / box.width) * pace.slots)
-            setHover(Math.max(0, Math.min(pace.slots, i)))
-          }}
-          onMouseLeave={() => setHover(null)}
-        >
-          {pace.grid.map((v) => (
-            <div key={v} className="pace-grid" style={{ top: `${pace.y(v)}%` }}>
-              <span className="num">{withCurrency(v >= 1000 ? `${fmtNumber(v / 1000, 1)}k` : fmtNumber(v, 0))}</span>
             </div>
-          ))}
-          <svg viewBox={`0 0 ${pace.slots} 100`} preserveAspectRatio="none" aria-hidden="true">
-            {pace.prevPath && <path d={pace.prevPath} stroke="var(--prev)" strokeWidth={2} />}
-            <path d={pace.curPath} stroke={color} strokeWidth={2} />
-          </svg>
-          {hover !== null && <div className="pace-cursor" style={{ left: `${pace.x(at)}%` }} />}
-          {before !== null && (
-            <div
-              className="pace-dot"
-              style={{ left: `${pace.x(at)}%`, top: `${pace.y(before)}%`, background: 'var(--prev)' }}
-            />
           )}
-          <div className="pace-dot" style={{ left: `${pace.x(at)}%`, top: `${pace.y(value)}%`, background: color }} />
-        </div>
-        <div className="pace-months">
-          {pace.ticks.map((t) => (
-            <span key={t.at} style={{ left: `${pace.x(t.at)}%` }}>
-              {t.label}
-            </span>
-          ))}
         </div>
       </div>
     </Card>

@@ -38,21 +38,6 @@ export function fmtSigned(n: number, decimals = 2): string {
   return fmtMoney(n, decimals)
 }
 
-/** Puts the currency symbol around already-formatted number text, e.g. "1.5k" -> "$1.5k" or "1.5k €". */
-export function withCurrency(text: string): string {
-  let out = ''
-  let placed = false
-  for (const p of moneyFormatter(0).formatToParts(1)) {
-    if (p.type === 'integer' || p.type === 'group' || p.type === 'decimal' || p.type === 'fraction') {
-      if (!placed) out += text
-      placed = true
-    } else {
-      out += p.value
-    }
-  }
-  return out
-}
-
 export function fmtNumber(n: number, maxDecimals = 2): string {
   try {
     return n.toLocaleString(moneyLocale, { maximumFractionDigits: maxDecimals })
