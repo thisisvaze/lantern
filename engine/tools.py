@@ -162,7 +162,7 @@ def inventory(data_dir: Path, peek: int = 0, as_json: bool = False) -> str:
         if not peek and len(fs) > 3:
             lines.append(f"    … {len(fs) - 3} more")
     if receipts_dir.exists():
-        rec = [f for f in files if receipts_dir in f.parents]
+        rec = [f for f in receipts_dir.rglob("*") if f.is_file() and not f.name.startswith(".")]
         lines += [
             "",
             f"Receipts folder: {len(rec)} files (used by add-ons, not sources)",
