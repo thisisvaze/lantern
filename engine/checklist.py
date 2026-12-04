@@ -138,7 +138,7 @@ def build(
 ) -> list[dict[str, Any]]:
     cfg = config.get("checklist") or {}
     win = Window(cfg.get("window", "12m"), txns, today)
-    tx = [t for t in txns if win.has(t["date"])]
+    tx = [t for t in txns if win.has(t["date"]) and not t.get("returned")]
     fx_w = [x for x in fx if win.has(x["date"])]
 
     def charges(merchant: str) -> list[dict[str, Any]]:

@@ -9,7 +9,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from . import checklist, enrich, recurring
+from . import checklist, enrich, recurring, returns
 from .config import Paths, deep_merge, load_config, read_json
 from .core import Context
 from .importers import registry
@@ -139,6 +139,8 @@ def build_payload(data_dir: Path, today: date | None = None) -> dict[str, Any]:
         if t["id"] in b_ov:
             t["biz"] = bool(b_ov[t["id"]])
 
+    returns_paired = returns.pair(all_txns, config)
+
     # Categories from a typo or an old override still show up in the UI, and `check` flags them
     unknown = sorted({t["category"] for t in all_txns} - set(categories))
     if unknown:
@@ -196,6 +198,7 @@ def build_payload(data_dir: Path, today: date | None = None) -> dict[str, Any]:
         "notes": config.get("notes"),
         "enrichmentStats": enrich_stats,
         "costco": costco_stats,
+        "returnsPaired": returns_paired,
         "settings": settings,
     }
     paths.state.mkdir(parents=True, exist_ok=True)

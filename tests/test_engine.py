@@ -152,6 +152,24 @@ class CapitalOne(unittest.TestCase):
         )
 
 
+class Returns(unittest.TestCase):
+    def test_purchase_adjustments_and_refund_pair_up(self):
+        rows = (
+            "date,description,amount\n"
+            "2026-04-26,BIG BOX STORE,2200.10\n"
+            "2026-05-18,BIG BOX STORE,-56.50\n"
+            "2026-07-27,BIG BOX STORE,-2143.60\n"
+            "2026-05-01,SHOE SHOP,80.00\n"
+            "2026-05-05,SHOE SHOP,-80.00\n"
+            "2026-05-02,CAFE,4.50\n"
+        )
+        p = build_payload(make_data(csv_source(), {"s/a.csv": rows}))
+        returned = {(t["merchant"], t["amount"]) for t in p["transactions"] if t.get("returned")}
+        # Exact refund pairs; the three-part one needs receipt item names, which plain CSVs lack
+        self.assertEqual(returned, {("Shoe Shop", 80.0), ("Shoe Shop", -80.0)})
+        self.assertEqual(p["returnsPaired"], 1)
+
+
 class Demo(unittest.TestCase):
     def test_demo_is_clean(self):
         report, ok = check(REPO / "examples" / "demo")
