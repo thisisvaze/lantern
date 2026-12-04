@@ -164,3 +164,26 @@ export function AccountBadge({ account }: { account: string }) {
     </span>
   )
 }
+
+export function LanternIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M9 5.5V5a3 3 0 0 1 6 0v.5" />
+      <path d="M7.5 6h9" />
+      <path d="M9 6c-2.2 2.6-2.2 9.4 0 12h6c2.2-2.6 2.2-9.4 0-12" />
+      <path d="M7 18h10" />
+      <path d="M8 18v2a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2" />
+      <path d="M12 9.5c1.4 1.4 1.8 2.9.7 4.1a1 1 0 0 1-1.4 0c-1.1-1.2-.7-2.7.7-4.1z" fill="currentColor" strokeWidth={1} />
+    </svg>
+  )
+}

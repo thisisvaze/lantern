@@ -16,7 +16,7 @@ import { SaveTab } from './components/SaveTab'
 import { TransactionsTab } from './components/TransactionsTab'
 import { PlanTab } from './components/PlanTab'
 import { fmtMoney, setMoneyFormat } from './format'
-import { setMerchantDomains } from './components/Icons'
+import { setMerchantDomains, LanternIcon } from './components/Icons'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -417,7 +417,9 @@ export default function App() {
               onClick={() => navigate({ tab: 'overview', year, tx: {} }, { scrollTop: true })}
               title="Back to Overview"
             >
-              <span className="brand-coin" aria-hidden="true">$</span>
+              <span className="brand-mark" aria-hidden="true">
+                <LanternIcon size={17} />
+              </span>
               <span>Lantern</span>
             </Button>
 
