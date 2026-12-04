@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp } from 'lucide-react'
-import type { FinancePayload, Transaction, TxFilterJump } from '../types'
+import { ArrowDown, ArrowUp, Download } from 'lucide-react'
+import type { FinancePayload, Transaction, TxFilterJump, YearFilter } from '../types'
 import { fmtMoney, fmtSigned, monthYearLabel } from '../format'
 import { AccountBadge, CategoryIcon, MerchantMark } from './Icons'
 import { Badge } from '@/components/ui/badge'
@@ -27,6 +27,7 @@ import { Toggle } from '@/components/ui/toggle'
 
 interface Props {
   data: FinancePayload
+  year: YearFilter
   txns: Transaction[]
   filter: TxFilterJump
   onChangeFilter: (next: TxFilterJump) => void
@@ -37,8 +38,18 @@ interface Props {
 type SortBy = 'date' | 'amount'
 type SortDir = 'desc' | 'asc'
 
+// Sales tax included in a home-currency charge; foreign charges carry none to claim back.
+function salesTax(t: Transaction, rate: number): number {
+  return t.foreign || rate <= 0 ? 0 : (t.amount * rate) / (1 + rate)
+}
+
+function slug(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'business'
+}
+
 export function TransactionsTab({
   data,
+  year,
   txns,
   filter,
   onChangeFilter,
@@ -150,10 +161,44 @@ export function TransactionsTab({
     [filtered],
   )
 
-  const filteredTax = useMemo(
-    () => filtered.reduce((s, t) => (!t.foreign ? s + (t.amount * taxRate) / (1 + taxRate) : s), 0),
-    [filtered, taxRate],
-  )
+  // On the business tab the list is the business expenses, so its totals are the tax figures
+  const bizSummary = useMemo(() => {
+    const tax = filtered.reduce((s, t) => s + salesTax(t, taxRate), 0)
+    return { tax, preTax: filteredSum - tax }
+  }, [filtered, filteredSum, taxRate])
+
+  function exportBizCsv() {
+    const home = data.profile.currency
+    const showTax = taxRate > 0
+    const esc = (v: string) => `"${v.replace(/"/g, '""')}"`
+    const header = ['Date', 'Merchant', 'Item', 'Account', 'Category', `Gross ${home}`]
+    if (showTax) header.push(`Pre-Tax ${home}`, `Est ${business.salesTaxLabel}`)
+    header.push('Foreign')
+    const rows = [
+      header,
+      ...filtered.map((t) => {
+        const tax = salesTax(t, taxRate)
+        return [
+          t.date,
+          t.merchant,
+          t.itemDetail || t.raw,
+          t.account,
+          t.category,
+          t.amount.toFixed(2),
+          ...(showTax ? [(t.amount - tax).toFixed(2), tax.toFixed(2)] : []),
+          t.foreign || '',
+        ]
+      }),
+    ]
+    const csv = rows.map((r) => r.map(esc).join(',')).join('\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${slug(business.label)}-${year}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
 
   const hasFilters = Boolean(
     query || category !== 'all' || account !== 'all' || month !== 'all' || scope !== 'all',
@@ -249,15 +294,39 @@ export function TransactionsTab({
         </div>
 
         <CardDescription className="num whitespace-nowrap">
-          {filtered.length} txns ·{' '}
-          <strong className="text-foreground">{fmtMoney(filteredSum, 2)}</strong>
-          {scope === 'biz' && taxRate > 0 && (
+          {filtered.length} txns
+          {scope !== 'biz' && (
             <>
-              {' '}· <span className="green">{business.salesTaxLabel} {fmtMoney(filteredTax, 2)}</span>
+              {' '}· <strong className="text-foreground">{fmtMoney(filteredSum, 2)}</strong>
             </>
           )}
         </CardDescription>
       </CardHeader>
+
+      {scope === 'biz' && (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-[18px] py-2.5 border-b border-[var(--border-subtle)] text-[12.5px] text-muted-foreground num">
+          <span>
+            Tagged <strong className="font-[680] text-foreground">{fmtMoney(filteredSum, 2)}</strong>
+            {taxRate > 0 && (
+              <>
+                {' · '}Pre-tax <strong className="font-[680] text-foreground">{fmtMoney(bizSummary.preTax, 2)}</strong>
+                {' · '}Est. {Math.round(taxRate * 100)}% {business.salesTaxLabel}{' '}
+                <strong className="font-[680] green">{fmtMoney(bizSummary.tax, 2)}</strong>
+              </>
+            )}
+          </span>
+          <Button
+            variant="outline"
+            size="xs"
+            onClick={exportBizCsv}
+            disabled={filtered.length === 0}
+            aria-label={`Download ${business.title || business.label} as CSV`}
+          >
+            <Download className="h-3 w-3" />
+            CSV
+          </Button>
+        </div>
+      )}
 
       <Table>
         <TableHeader>

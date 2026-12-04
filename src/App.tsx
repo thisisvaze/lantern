@@ -453,7 +453,7 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2">
-            {yearOptions.length > 0 && (
+            {yearOptions.length > 0 && tab !== 'plan' && (
               <Tabs value={year} onValueChange={(v) => handleSelectYear(v)}>
                 <TabsList>
                   {yearTabs.map((y) => (
@@ -552,6 +552,7 @@ export default function App() {
         {data && tab === 'transactions' && (
           <TransactionsTab
             data={data}
+            year={year}
             txns={yearTxns}
             filter={txFilter}
             onChangeFilter={handleUpdateTxFilter}
@@ -561,15 +562,7 @@ export default function App() {
         )}
 
         {data && tab === 'plan' && (
-          <PlanTab
-            data={data}
-            year={year}
-            txns={yearTxns}
-            refreshing={refreshing}
-            onRefresh={() => loadData(true)}
-            onUpdatePlan={handleUpdatePlan}
-            onJumpTx={handleJumpTx}
-          />
+          <PlanTab data={data} onUpdatePlan={handleUpdatePlan} />
         )}
 
         {data && (

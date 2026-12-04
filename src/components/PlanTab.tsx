@@ -1,38 +1,18 @@
 import { useCallback, useMemo } from 'react'
-import { Briefcase, Download, RefreshCw } from 'lucide-react'
-import type { FinancePayload, IncomeLine, PlanSettings, Transaction, TxFilterJump, YearFilter } from '../types'
+import type { FinancePayload, IncomeLine, PlanSettings } from '../types'
 import { fmtMoney, fmtNumber } from '../format'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
 interface Props {
   data: FinancePayload
-  year: YearFilter
-  txns: Transaction[]
-  refreshing: boolean
-  onRefresh: () => void
   onUpdatePlan: (patch: Partial<PlanSettings>) => void
-  onJumpTx: (filter: TxFilterJump) => void
 }
 
-// Sales tax included in a home-currency charge; foreign charges carry none to claim back.
-function salesTax(t: Transaction, rate: number): number {
-  return t.foreign || rate <= 0 ? 0 : (t.amount * rate) / (1 + rate)
-}
-
-function slug(s: string): string {
-  return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'business'
-}
-
-export function PlanTab({ data, year, txns, refreshing, onRefresh, onUpdatePlan, onJumpTx }: Props) {
+export function PlanTab({ data, onUpdatePlan }: Props) {
   const plan = data.settings.plan
   const home = data.profile.currency
-  const business = data.business
-  const taxRate = business.salesTaxLabel ? business.salesTaxRate : 0
-  const showTax = taxRate > 0
   const fxRates = useMemo(() => plan.fxRates ?? {}, [plan.fxRates])
 
   const incomeLines = useMemo<IncomeLine[]>(
@@ -47,54 +27,6 @@ export function PlanTab({ data, year, txns, refreshing, onRefresh, onUpdatePlan,
 
   const updateIncome = (i: number, amount: number) =>
     onUpdatePlan({ income: incomeLines.map((l, j) => (j === i ? { ...l, amount } : l)) })
-
-  const bizSummary = useMemo(() => {
-    const items = txns.filter((t) => t.biz)
-    let gross = 0
-    let tax = 0
-    for (const t of items) {
-      gross += t.amount
-      tax += salesTax(t, taxRate)
-    }
-    return {
-      items,
-      count: items.length,
-      gross,
-      tax,
-      preTax: gross - tax,
-    }
-  }, [txns, taxRate])
-
-  function exportBizCsv() {
-    const esc = (v: string) => `"${v.replace(/"/g, '""')}"`
-    const header = ['Date', 'Merchant', 'Item', 'Account', 'Category', `Gross ${home}`]
-    if (showTax) header.push(`Pre-Tax ${home}`, `Est ${business.salesTaxLabel}`)
-    header.push('Foreign')
-    const rows = [
-      header,
-      ...bizSummary.items.map((t) => {
-        const tax = salesTax(t, taxRate)
-        return [
-          t.date,
-          t.merchant,
-          t.itemDetail || t.raw,
-          t.account,
-          t.category,
-          t.amount.toFixed(2),
-          ...(showTax ? [(t.amount - tax).toFixed(2), tax.toFixed(2)] : []),
-          t.foreign || '',
-        ]
-      }),
-    ]
-    const csv = rows.map((r) => r.map(esc).join(',')).join('\n')
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${slug(business.label)}-${year}.csv`
-    a.click()
-    URL.revokeObjectURL(url)
-  }
 
   const calc = useMemo(() => {
     const gross = Math.round(incomeLines.reduce((s, l) => s + l.amount * rateOf(l.currency), 0))
@@ -146,9 +78,6 @@ export function PlanTab({ data, year, txns, refreshing, onRefresh, onUpdatePlan,
   const keyDates = data.keyDates.items
   const notes = data.notes.items
   const bothLists = keyDates.length > 0 && notes.length > 0
-
-  const reconciled = data.reconciliations.length
-  const badDiffs = data.reconciliations.filter((r) => Math.abs(r.diff) > 0.01).length
 
   return (
     <>
@@ -326,95 +255,6 @@ export function PlanTab({ data, year, txns, refreshing, onRefresh, onUpdatePlan,
         </section>
       )}
 
-      {business.enabled && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="inline-flex items-center gap-2">
-              <Briefcase className="h-3.5 w-3.5 text-muted-foreground" />
-              <span>{business.title || business.label} ({year === 'all' ? 'All' : year})</span>
-            </CardTitle>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="xs" onClick={() => onJumpTx({ scope: 'biz' })}>
-                View ({bizSummary.count})
-              </Button>
-              <Button
-                variant="outline"
-                size="xs"
-                onClick={exportBizCsv}
-                disabled={bizSummary.count === 0}
-              >
-                <Download className="h-3 w-3" />
-                CSV
-              </Button>
-            </div>
-          </CardHeader>
-          <div
-            className={`grid grid-cols-1 ${showTax ? 'md:grid-cols-3' : ''} divide-y md:divide-y-0 md:divide-x divide-[var(--border-subtle)] cursor-pointer hover:bg-[var(--hover)] transition-colors`}
-            onClick={() => onJumpTx({ scope: 'biz' })}
-            role="button"
-            tabIndex={0}
-          >
-            <div className="px-[18px] py-3.5 flex flex-col gap-1">
-              <span className="stat-label">Tagged</span>
-              <span className="text-[20px] font-extrabold tracking-[-0.02em] font-display num">
-                {fmtMoney(bizSummary.gross, 2)}
-              </span>
-            </div>
-            {showTax && (
-              <>
-                <div className="px-[18px] py-3.5 flex flex-col gap-1">
-                  <span className="stat-label">Pre-tax deduction</span>
-                  <span className="text-[20px] font-extrabold tracking-[-0.02em] font-display num">
-                    {fmtMoney(bizSummary.preTax, 2)}
-                  </span>
-                </div>
-                <div className="px-[18px] py-3.5 flex flex-col gap-1">
-                  <span className="stat-label">
-                    Est. {Math.round(taxRate * 100)}% {business.salesTaxLabel}
-                  </span>
-                  <span className="text-[20px] font-extrabold tracking-[-0.02em] font-display num green">
-                    {fmtMoney(bizSummary.tax, 2)}
-                  </span>
-                </div>
-              </>
-            )}
-          </div>
-        </Card>
-      )}
-
-      <Card>
-        <CardContent className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="font-bold text-[13px] text-foreground">Data</div>
-            <div className="font-mono text-[11.5px] text-muted-foreground mt-0.5 break-all">{data.dataDir}</div>
-            {data.sources.length > 0 && (
-              <div className="flex flex-col gap-0.5 mt-2 text-[12.5px] text-muted-foreground num">
-                {data.sources.map((s) => (
-                  <div key={s.id}>
-                    <span className="font-semibold text-foreground">{s.account ?? s.id}</span> · {s.importer} ·{' '}
-                    {s.files} {s.files === 1 ? 'file' : 'files'} · {s.transactions} txns
-                    {s.error && <span className="red"> · {s.error}</span>}
-                  </div>
-                ))}
-              </div>
-            )}
-            <div className="text-[12.5px] text-muted-foreground mt-2">
-              Add new statements to the data folder, then press Refresh (or ask your agent to set up a new bank).
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            {reconciled > 0 && (
-              <Badge variant={badDiffs === 0 ? 'success' : 'warning'} className="num">
-                {reconciled - badDiffs}/{reconciled} statements match · {badDiffs} {badDiffs === 1 ? 'diff' : 'diffs'}
-              </Badge>
-            )}
-            <Button variant="outline" size="xs" onClick={onRefresh} disabled={refreshing}>
-              <RefreshCw className={`h-3 w-3 ${refreshing ? 'animate-spin' : ''}`} />
-              {refreshing ? 'Scanning…' : 'Refresh now'}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
     </>
   )
 }
