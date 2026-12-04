@@ -61,7 +61,7 @@
   --destructive-foreground: #FFFFFF;
   --border-color: rgba(15, 17, 21, 0.11);
   --input-color: rgba(15, 17, 21, 0.14);
-  --ring-color: #2563EB;
+  --ring-color: transparent;
 
   /* App domain tokens */
   --bg: #F6F6F3;
@@ -125,7 +125,7 @@
   --destructive-foreground: #0B0C0E;
   --border-color: rgba(255, 255, 255, 0.10);
   --input-color: rgba(255, 255, 255, 0.13);
-  --ring-color: #60A5FA;
+  --ring-color: transparent;
 
   --bg: #0B0C0E;
   --surface: #131519;
@@ -188,6 +188,11 @@
     font-family: inherit;
     font-stretch: inherit;
     font-variation-settings: inherit;
+  }
+
+  *:focus,
+  *:focus-visible {
+    outline: none;
   }
 }
 
@@ -431,16 +436,8 @@
 }
 
 .cat-row.dimmed:hover,
-.cat-row.dimmed:focus-within,
-.merch-row.dimmed:hover,
-.merch-row.dimmed:focus-within {
+.merch-row.dimmed:hover {
   opacity: 1;
-}
-
-.cat-row:focus-visible,
-.merch-row:focus-visible {
-  outline: 2px solid var(--ring-color);
-  outline-offset: -2px;
 }
 
 /* Amount that opens its transactions */
@@ -582,8 +579,7 @@ button.mx-cell {
   cursor: pointer;
 }
 
-button.mx-cell:hover,
-button.mx-cell:focus-visible {
+button.mx-cell:hover {
   outline: 1.5px solid var(--ink);
   outline-offset: -1.5px;
 }

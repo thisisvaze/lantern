@@ -173,7 +173,7 @@ export function SaveTab({ data, year, txns, onUpdateLeakStatus, onUpdateTrim, on
           open={isOpen}
           onOpenChange={(open) => setExpandedItem(open ? leak.id : null)}
         >
-          <CollapsibleTrigger className="flex items-center justify-between gap-3 px-[18px] py-2.5 w-full text-left bg-transparent border-0 cursor-pointer hover:bg-[var(--hover)] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
+          <CollapsibleTrigger className="flex items-center justify-between gap-3 px-[18px] py-2.5 w-full text-left bg-transparent border-0 cursor-pointer hover:bg-[var(--hover)] transition-colors focus:outline-none">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               {isOpen ? (
                 <ChevronDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
@@ -516,7 +516,7 @@ export function SaveTab({ data, year, txns, onUpdateLeakStatus, onUpdateTrim, on
                 onOpenChange={(open) => setExpandedSub(open ? sub.id : null)}
               >
                 <CollapsibleTrigger
-                  className={`flex items-center justify-between gap-3 px-[18px] py-2.5 w-full text-left bg-transparent border-0 cursor-pointer hover:bg-[var(--hover)] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
+                  className={`flex items-center justify-between gap-3 px-[18px] py-2.5 w-full text-left bg-transparent border-0 cursor-pointer hover:bg-[var(--hover)] transition-colors focus:outline-none ${
                     isInactive ? 'opacity-55' : ''
                   }`}
                 >

@@ -632,7 +632,7 @@ function ShareCell({
       <button
         ref={triggerRef}
         type="button"
-        className="inline-flex flex-col items-end bg-transparent border-0 p-0 cursor-pointer text-right group/amt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-[2px]"
+        className="inline-flex flex-col items-end bg-transparent border-0 p-0 cursor-pointer text-right group/amt focus:outline-none rounded-[2px]"
         title={isSplit ? `Your share: ${formatShareLabel(tx.share!)} of ${fmtMoney(base, 2)}` : 'Set your share'}
         aria-expanded={open}
         aria-haspopup="dialog"

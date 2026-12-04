@@ -24,7 +24,7 @@ const ToggleGroupItem = React.forwardRef<
   <ToggleGroupPrimitive.Item
     ref={ref}
     className={cn(
-      'px-2 py-1 text-[11.5px] font-semibold text-muted-foreground cursor-pointer transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50',
+      'px-2 py-1 text-[11.5px] font-semibold text-muted-foreground cursor-pointer transition-colors hover:text-foreground focus:outline-none disabled:pointer-events-none disabled:opacity-50',
       accent === 'green'
         ? 'data-[state=on]:bg-[var(--green-soft)] data-[state=on]:text-[var(--green)] data-[state=on]:font-bold'
         : 'data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:font-bold',
