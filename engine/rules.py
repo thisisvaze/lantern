@@ -54,6 +54,16 @@ def _merge(defaults: dict[str, Any], user: dict[str, Any]) -> dict[str, Any]:
             out["categoryOrder"].insert(max(len(out["categoryOrder"]) - 1, 0), cat)
     out["categories"] = cats
 
+    item_cats: dict[str, list[str]] = {
+        k: list(v) for k, v in defaults.get("itemCategories", {}).items()
+    }
+    for cat, kws in (user.get("itemCategories") or {}).items():
+        item_cats.setdefault(cat, [])
+        item_cats[cat].extend(k for k in kws if k not in item_cats[cat])
+        if cat not in out["categoryOrder"]:
+            out["categoryOrder"].insert(max(len(out["categoryOrder"]) - 1, 0), cat)
+    out["itemCategories"] = item_cats
+
     for key in ("subscriptions", "monthlyBilled", "notMonthly"):
         out[key] = list(defaults.get(key, [])) + [
             m for m in user.get(key, []) if m not in defaults.get(key, [])
@@ -120,6 +130,19 @@ class Rules:
         self.category_keywords = [
             (c, [k.lower() for k in cats[c]]) for c in cats if c != "Other"
         ]
+        item_cats = d.get("itemCategories", {})
+        self.item_category_patterns = [
+            (
+                c,
+                [
+                    re.compile(r"\b" + re.escape(k.strip()) + r"\b", re.I)
+                    for k in item_cats[c]
+                    if k.strip()
+                ],
+            )
+            for c in item_cats
+            if c != "Other"
+        ]
         self.subscriptions = set(d.get("subscriptions", []))
         self.monthly_billed = set(d.get("monthlyBilled", []))
         self.not_monthly = set(d.get("notMonthly", []))
@@ -157,6 +180,14 @@ class Rules:
             if any(k in both for k in kws):
                 return cat
         return "Other"
+
+    def classify_item(self, item_detail: str | None) -> str | None:
+        if not item_detail:
+            return None
+        for cat, patterns in self.item_category_patterns:
+            if any(p.search(item_detail) for p in patterns):
+                return cat
+        return None
 
 
 def load_learned(path: Path, categories: list[str]) -> dict[str, str]:

@@ -418,7 +418,7 @@ export default function App() {
         merchantCategories: nextMerchantCats,
         txCategories: nextTxCats,
       })
-      toast(`Moved ${merchant} → ${category}`)
+      toast(applyToMerchant ? `Moved ${merchant} → ${category}` : `Moved item → ${category}`)
     },
     [data, saveSettingsPatch],
   )

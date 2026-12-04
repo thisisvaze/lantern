@@ -74,6 +74,8 @@ def enrich(all_txns: list[dict[str, Any]], ctx) -> dict[str, int]:
 
     stats = {"amazonMatched": 0, "appleMatched": 0, "notes": 0}
 
+    note_categorized: set[str] = set()
+
     for t in all_txns:
         t.setdefault("itemDetail", None)
         t.setdefault("tag", None)
@@ -85,6 +87,7 @@ def enrich(all_txns: list[dict[str, Any]], ctx) -> dict[str, int]:
                     t["itemDetail"] = note["itemDetail"]
                 if note.get("category"):
                     t["category"] = note["category"]
+                    note_categorized.add(t["id"])
                 if "biz" in note:
                     t["biz"] = bool(note["biz"])
                 stats["notes"] += 1
@@ -125,8 +128,13 @@ def enrich(all_txns: list[dict[str, Any]], ctx) -> dict[str, int]:
                     items_str += f" (+{len(best['items']) - 2})"
                 t["itemDetail"] = f"{prefix}{items_str}"
                 stats["amazonMatched"] += 1
-                if any(k in items_str.lower() for k in biz_items):
+                all_items_text = " ".join(best["items"])
+                if any(k in all_items_text.lower() for k in biz_items):
                     t["biz"] = True
+                if t["id"] not in note_categorized:
+                    item_cat = rules.classify_item(all_items_text)
+                    if item_cat:
+                        t["category"] = item_cat
             continue
 
         fixed = next(
@@ -158,34 +166,53 @@ def enrich(all_txns: list[dict[str, Any]], ctx) -> dict[str, int]:
                     stats["appleMatched"] += 1
                     break
 
-    # Same-day partial Amazon refunds that add up to one returned order
+    # Same-day partial Amazon charges or refunds that sum to one order total
     if amazon_orders:
-        by_date: dict[str, list[dict[str, Any]]] = defaultdict(list)
-        for t in all_txns:
-            if (
-                t["merchant"] == "Amazon"
-                and t["amount"] < 0
-                and not t.get("itemDetail")
-            ):
-                by_date[t["date"]].append(t)
-        for rdate, group in by_date.items():
-            if len(group) < 2:
-                continue
-            grp_sum = round(sum(abs(t["amount"]) for t in group), 2)
-            for o in amazon_orders:
-                ot = round(float(o.get("total") or 0), 2)
+        for is_refund in (False, True):
+            max_days = 45 if is_refund else 14
+            by_date: dict[str, list[dict[str, Any]]] = defaultdict(list)
+            for t in all_txns:
                 if (
-                    ot > 0
-                    and abs(ot - grp_sum) <= 0.05
-                    and _day_diff(rdate, o["date"]) <= 45
-                    and o.get("items")
+                    t["merchant"] == "Amazon"
+                    and ((t["amount"] < 0) if is_refund else (t["amount"] > 0))
+                    and not t.get("itemDetail")
                 ):
-                    items_str = " + ".join(o["items"][:2])
-                    if len(o["items"]) > 2:
-                        items_str += f" (+{len(o['items']) - 2})"
+                    by_date[t["date"]].append(t)
+            for gdate, group in by_date.items():
+                if len(group) < 2:
+                    continue
+                grp_sum = round(sum(abs(t["amount"]) for t in group), 2)
+                best = None
+                best_days = 999
+                for o in amazon_orders:
+                    ot = round(float(o.get("total") or 0), 2)
+                    dd = _day_diff(gdate, o["date"])
+                    if (
+                        ot > 0
+                        and abs(ot - grp_sum) <= 0.05
+                        and dd <= max_days
+                        and dd < best_days
+                        and o.get("items")
+                    ):
+                        best = o
+                        best_days = dd
+                if best:
+                    items_str = " + ".join(best["items"][:2])
+                    if len(best["items"]) > 2:
+                        items_str += f" (+{len(best['items']) - 2})"
+                    all_items_text = " ".join(best["items"])
+                    item_cat = rules.classify_item(all_items_text)
+                    is_biz = any(k in all_items_text.lower() for k in biz_items)
                     for t in group:
-                        t["itemDetail"] = f"Refund (split): {items_str}"
+                        t["itemDetail"] = (
+                            f"Refund (split): {items_str}"
+                            if is_refund
+                            else f"{items_str} (split)"
+                        )
+                        if is_biz:
+                            t["biz"] = True
+                        if item_cat and t["id"] not in note_categorized:
+                            t["category"] = item_cat
                         stats["amazonMatched"] += 1
-                    break
 
     return stats

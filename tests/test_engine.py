@@ -310,6 +310,73 @@ class BusinessSettings(unittest.TestCase):
         self.assertEqual(p2["business"]["salesTaxRate"], 0.13)
 
 
+class AmazonEnrichment(unittest.TestCase):
+    def test_prime_item_categories_and_split_shipments(self):
+        d = make_data(
+            csv_source(),
+            {
+                "s/a.csv": (
+                    "date,description,amount\n"
+                    "2026-05-01,Amazon.ca Prime Member,11.29\n"
+                    "2026-05-05,AMAZON.CA*AAA,13.41\n"
+                    "2026-05-06,AMZN MKTP CA*BBB,19.99\n"
+                    "2026-05-07,AMZN MKTP CA*CCC,14.68\n"
+                    "2026-05-08,AMZN MKTP CA*DDD,45.00\n"
+                    "2026-05-10,Amzn Mktp Ca,23.71\n"
+                    "2026-05-10,Amzn Mktp Ca,13.50\n"
+                ),
+                "receipts/amazon-orders.json": json.dumps(
+                    {
+                        "amazon": {
+                            "orders": [
+                                {
+                                    "date": "2026-05-05",
+                                    "total": 13.41,
+                                    "items": ["Hydrating Shampoo"],
+                                },
+                                {
+                                    "date": "2026-05-06",
+                                    "total": 19.99,
+                                    "items": ["Organic Cacao Powder"],
+                                },
+                                {
+                                    "date": "2026-05-07",
+                                    "total": 14.68,
+                                    "items": ["70% Rubbing Alcohol"],
+                                },
+                                {
+                                    "date": "2026-05-08",
+                                    "total": 45.00,
+                                    "items": ["Stainless Steel Kettle"],
+                                },
+                                {
+                                    "date": "2026-05-10",
+                                    "total": 37.21,
+                                    "items": ["Wood Cleaner", "Dried Flowers"],
+                                },
+                            ]
+                        }
+                    }
+                ),
+            },
+        )
+        p = build_payload(d, today=date(2026, 6, 1))
+        by_amt = {t["amount"]: t for t in p["transactions"]}
+        self.assertEqual(by_amt[11.29]["merchant"], "Amazon Prime")
+        self.assertEqual(by_amt[11.29]["category"], "Bills & Subs")
+        self.assertEqual(by_amt[13.41]["category"], "Personal care")
+        self.assertEqual(by_amt[19.99]["category"], "Groceries")
+        self.assertEqual(by_amt[14.68]["category"], "Pharmacy")
+        self.assertEqual(by_amt[45.00]["category"], "Shopping")
+        self.assertEqual(
+            by_amt[23.71]["itemDetail"], "Wood Cleaner + Dried Flowers (split)"
+        )
+        self.assertEqual(
+            by_amt[13.50]["itemDetail"], "Wood Cleaner + Dried Flowers (split)"
+        )
+        self.assertEqual(by_amt[23.71]["category"], "Shopping")
+
+
 class Demo(unittest.TestCase):
     def test_demo_is_clean(self):
         report, ok = check(REPO / "examples" / "demo")

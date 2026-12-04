@@ -471,7 +471,7 @@ export function TransactionsTab({
                 <TableCell>
                   <Select
                     value={t.category}
-                    onValueChange={(val) => onRecategorize(t.merchant, t.id, val, true)}
+                    onValueChange={(val) => onRecategorize(t.merchant, t.id, val, !t.itemDetail)}
                   >
                     <SelectTrigger size="sm" className="w-[158px]">
                       <SelectValue />

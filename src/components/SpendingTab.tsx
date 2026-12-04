@@ -1010,7 +1010,7 @@ function TopMerchants({
                     )}
                     <Select
                       value={t.category}
-                      onValueChange={(val) => onRecategorize(t.merchant, t.id, val, true)}
+                      onValueChange={(val) => onRecategorize(t.merchant, t.id, val, !t.itemDetail)}
                     >
                       <SelectTrigger
                         size="icon"
