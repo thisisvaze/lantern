@@ -1,0 +1,162 @@
+"""Engine tests on made-up data. Run: python3 -m unittest discover tests"""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from engine.build import build_payload
+from engine.importers.generic_csv import _date, _num
+from engine.tools import check
+
+REPO = Path(__file__).resolve().parent.parent
+
+
+def make_data(config: dict, files: dict[str, str]) -> Path:
+    d = Path(tempfile.mkdtemp(prefix="money-test-"))
+    (d / "money.config.json").write_text(json.dumps(config), encoding="utf-8")
+    for rel, text in files.items():
+        p = d / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8")
+    return d
+
+
+def csv_source(**options) -> dict:
+    return {
+        "profile": {"currency": "CAD", "locale": "en-CA"},
+        "sources": [
+            {
+                "id": "bank",
+                "importer": "csv",
+                "account": "Bank",
+                "paths": ["s/*.csv"],
+                "options": options,
+            }
+        ],
+    }
+
+
+class Amounts(unittest.TestCase):
+    def test_formats(self):
+        self.assertEqual(_num("12.34", None), 12.34)
+        self.assertEqual(_num("(12.34)", None), -12.34)
+        self.assertEqual(_num("12.34-", None), -12.34)
+        self.assertEqual(_num("$1,234.56", None), 1234.56)
+        self.assertEqual(_num("1.234,56", None), 1234.56)
+        self.assertEqual(_num("12,50", None), 12.5)
+        self.assertEqual(_num("1,234", None), 1234.0)
+        self.assertEqual(_num("1.234,56", ","), 1234.56)
+        with self.assertRaises(ValueError):
+            _num("1.2.3", ".")
+
+    def test_dates(self):
+        self.assertEqual(_date("2026-03-04", None), "2026-03-04")
+        self.assertEqual(_date("03/04/2026", ["%m/%d/%Y"]), "2026-03-04")
+        with self.assertRaises(ValueError):
+            _date("03/04/2026", None)
+        with self.assertRaises(ValueError):
+            _date("2026-13-45", None)
+
+
+class GenericCsv(unittest.TestCase):
+    def test_bank_export(self):
+        d = make_data(
+            csv_source(
+                date="Posting Date",
+                dateFormat="%m/%d/%Y",
+                sign="outflow-negative",
+                exclude=["PAYROLL"],
+            ),
+            {
+                "s/a.csv": "Posting Date,Description,Amount\n"
+                "03/01/2026,COFFEE,-4.50\n03/01/2026,COFFEE,-4.50\n"
+                ",,\n"
+                "03/02/2026,ACME PAYROLL,2000.00\n"
+                "13/45/2026,BROKEN DATE,-1.00\n"
+                "03/03/2026,REFUND SHOP,10.00\n"
+            },
+        )
+        p = build_payload(d)
+        amounts = sorted(t["amount"] for t in p["transactions"])
+        self.assertEqual(
+            amounts, [-10.0, 4.5, 4.5]
+        )  # both coffees kept, payroll excluded
+        self.assertIn(
+            "line 6", p["sources"][0]["error"]
+        )  # the bad row is reported, the rest still read
+
+    def test_overlapping_files_dedupe(self):
+        row = (
+            "date,description,amount\n2026-03-01,COFFEE,4.50\n2026-03-01,COFFEE,4.50\n"
+        )
+        d = make_data(
+            csv_source(), {"s/a.csv": row, "s/b.csv": row + "2026-03-02,TEA,3.00\n"}
+        )
+        self.assertEqual(len(build_payload(d)["transactions"]), 3)
+
+    def test_missing_column_is_an_error(self):
+        d = make_data(
+            csv_source(amount="Amt"),
+            {"s/a.csv": "date,description,amount\n2026-03-01,X,1\n"},
+        )
+        p = build_payload(d)
+        self.assertEqual(p["transactions"], [])
+        self.assertIn("Amt", p["sources"][0]["error"])
+
+
+class Check(unittest.TestCase):
+    def test_no_sources_is_not_ok(self):
+        _, ok = check(make_data({"sources": []}, {}))
+        self.assertFalse(ok)
+
+    def test_disabled_source_is_skipped(self):
+        cfg = csv_source()
+        cfg["sources"].append(
+            {"id": "old", "importer": "csv", "paths": ["nope/*.csv"], "enabled": False}
+        )
+        d = make_data(
+            cfg, {"s/a.csv": "date,description,amount\n2026-03-01,STARBUCKS,5\n"}
+        )
+        report, ok = check(d)
+        self.assertTrue(ok, report)
+
+    def test_unknown_category_is_flagged(self):
+        cfg = csv_source(categoryMap={"Food": "Groseries"})
+        d = make_data(
+            cfg, {"s/a.csv": "date,description,amount,category\n2026-03-01,X,5,Food\n"}
+        )
+        report, ok = check(d)
+        self.assertFalse(ok)
+        self.assertIn("Groseries", report)
+
+
+class CapitalOne(unittest.TestCase):
+    def test_identical_purchases_and_payments(self):
+        cfg = {
+            "sources": [
+                {"id": "c1", "importer": "capital_one_csv", "paths": ["s/*.csv"]}
+            ]
+        }
+        text = (
+            "Transaction Date,Posted Date,Description,Debit,Credit\n"
+            "2026-03-01,2026-03-02,COFFEE,4.50,\n2026-03-01,2026-03-02,COFFEE,4.50,\n"
+            "2026-03-05,2026-03-05,PAYMENT - THANK YOU,,100.00\n"
+            "2026-03-06,2026-03-06,PAYMENTUS UTILITY,80.00,\n"
+        )
+        p = build_payload(make_data(cfg, {"s/a.csv": text}))
+        self.assertEqual(
+            sorted(t["amount"] for t in p["transactions"]), [4.5, 4.5, 80.0]
+        )
+
+
+class Demo(unittest.TestCase):
+    def test_demo_is_clean(self):
+        report, ok = check(REPO / "examples" / "demo")
+        self.assertTrue(ok, report)
+
+
+if __name__ == "__main__":
+    unittest.main()

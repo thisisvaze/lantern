@@ -1,0 +1,103 @@
+{
+  "profile": {
+    "name": "Demo",
+    "currency": "USD",
+    "locale": "en-US",
+    "country": "US",
+    "region": "CA"
+  },
+  "sources": [
+    {
+      "id": "rewards-card",
+      "importer": "csv",
+      "account": "Rewards Card",
+      "paths": ["statements/card/*.csv"],
+      "options": {
+        "exclude": ["^PAYMENT - THANK YOU"]
+      }
+    },
+    {
+      "id": "everyday-checking",
+      "importer": "csv",
+      "account": "Everyday Checking",
+      "paths": ["statements/checking/*.csv"],
+      "options": {
+        "date": "Posting Date",
+        "dateFormat": "%m/%d/%Y",
+        "description": "Description",
+        "amount": "Amount",
+        "sign": "outflow-negative",
+        "exclude": ["PAYROLL", "PAYMENT TO REWARDS CARD", "RENT"]
+      }
+    }
+  ],
+  "business": {
+    "enabled": true,
+    "label": "Schedule C",
+    "salesTaxLabel": null,
+    "salesTaxRate": 0,
+    "autoTagMerchants": ["Adobe"]
+  },
+  "spending": {
+    "monthlyRent": 2100,
+    "monthlySpendTarget": 1600
+  },
+  "plan": {
+    "income": [{ "label": "Salary", "amount": 10400, "currency": "USD" }],
+    "fxRates": {},
+    "monthlyRent": 2100,
+    "monthlyCardBudget": 1800,
+    "monthlyTaxSetAside": 2600
+  },
+  "checklist": {
+    "window": "12m",
+    "auto": true,
+    "skip": [],
+    "items": [
+      {
+        "type": "subscription",
+        "merchant": "Equinox",
+        "id": "gym",
+        "title": "Equinox membership",
+        "detail": "{count} charges at ${latest:.2f}. Went 3 times last month.",
+        "defaultStatus": "open"
+      },
+      {
+        "type": "spend",
+        "id": "demo-delivery-gc",
+        "title": "Discounted gift cards for Uber & DoorDash",
+        "merchants": ["Uber", "DoorDash"],
+        "rate": 0.2,
+        "logo": "Uber",
+        "jumpMerchant": "Uber",
+        "jumpCategory": "Food Delivery",
+        "detail": "${spend:,.0f} across {count} rides & orders ({merchants}). Warehouse $100 gift cards at $79.99 save 20%."
+      },
+      {
+        "type": "spend",
+        "id": "demo-grocery-card",
+        "title": "Move groceries to a 4% cash-back card",
+        "category": "Groceries",
+        "currentRate": 0.01,
+        "targetRate": 0.04,
+        "detail": "${spend:,.0f} across {count} trips ({merchants}). 4% grocery cash back vs 1% base adds {ratePct:.0f}%."
+      }
+    ]
+  },
+  "keyDates": {
+    "title": "Key dates",
+    "subtitle": null,
+    "items": [
+      { "date": "Jan 15", "text": "Q4 estimated tax payment", "value": "~$2,400" },
+      { "date": "Apr 15", "text": "File taxes", "value": null }
+    ]
+  },
+  "notes": {
+    "title": "Accounts",
+    "subtitle": null,
+    "items": [
+      { "label": "Emergency fund", "value": "$12,000 of $15,000" },
+      { "label": "401(k) this year", "value": "$14,500 of $23,500" }
+    ]
+  }
+}

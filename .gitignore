@@ -1,0 +1,19 @@
+node_modules/
+dist/
+*.tsbuildinfo
+__pycache__/
+*.pyc
+.DS_Store
+
+# Built PDF helper
+engine/bin/
+
+# This machine's settings (data folder, host, port)
+money.local.json
+
+# Your data never goes in the repo. Keep your data folder outside it (default ~/Money).
+.money/
+/data/
+/statements/
+/receipts/
+*.config.local.json

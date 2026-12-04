@@ -1,0 +1,599 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Monitor, Moon, RefreshCw, Sun } from 'lucide-react'
+import { toast } from 'sonner'
+import type {
+  FinancePayload,
+  LeakStatus,
+  PlanSettings,
+  TabId,
+  TxFilterJump,
+  UserSettings,
+  YearFilter,
+} from './types'
+import { OverviewTab } from './components/OverviewTab'
+import { TrendsTab } from './components/TrendsTab'
+import { SaveTab } from './components/SaveTab'
+import { TransactionsTab } from './components/TransactionsTab'
+import { PlanTab } from './components/PlanTab'
+import { fmtMoney, setMoneyFormat } from './format'
+import { setMerchantDomains } from './components/Icons'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Toaster } from '@/components/ui/sonner'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+
+type ThemePref = 'system' | 'light' | 'dark'
+
+const VALID_TABS: TabId[] = ['overview', 'trends', 'save', 'transactions', 'plan']
+const MAX_YEAR_TABS = 3
+const TAB_TITLES: Record<TabId, string> = {
+  overview: 'Money · Overview',
+  trends: 'Money · Trends',
+  save: 'Money · Save',
+  transactions: 'Money · Transactions',
+  plan: 'Money · Plan',
+}
+
+interface RouteState {
+  tab: TabId
+  /** Empty until the URL names a year; App then shows the newest year in the data. */
+  year: YearFilter
+  tx: TxFilterJump
+  focus?: string
+}
+
+function readRouteFromUrl(): RouteState {
+  const params = new URLSearchParams(window.location.search)
+  const rawTab = params.get('tab') as TabId | null
+  const rawYear = params.get('year')
+  const tab: TabId = rawTab && VALID_TABS.includes(rawTab) ? rawTab : 'overview'
+  const year: YearFilter = rawYear && (rawYear === 'all' || /^\d{4}$/.test(rawYear)) ? rawYear : ''
+
+  const scopeRaw = params.get('scope')
+  const scope =
+    scopeRaw === 'personal' || scopeRaw === 'biz' || scopeRaw === 'refunds' ? scopeRaw : undefined
+
+  const tx: TxFilterJump = {
+    query: params.get('q') || undefined,
+    category: params.get('category') || undefined,
+    account: params.get('account') || undefined,
+    month: params.get('month') || undefined,
+    scope,
+  }
+  return { tab, year, tx, focus: params.get('focus') || undefined }
+}
+
+function buildUrl(route: RouteState, defaultYear: YearFilter): string {
+  const params = new URLSearchParams()
+  if (route.tab !== 'overview') params.set('tab', route.tab)
+  if (route.year && route.year !== defaultYear) params.set('year', route.year)
+  if (route.tab === 'trends' && route.focus) params.set('focus', route.focus)
+  if (route.tab === 'overview') {
+    if (route.tx.category) params.set('category', route.tx.category)
+    if (route.tx.month) params.set('month', route.tx.month)
+  }
+  if (route.tab === 'transactions') {
+    const q = route.tx.query || route.tx.merchant
+    if (q) params.set('q', q)
+    if (route.tx.category && route.tx.category !== 'all') params.set('category', route.tx.category)
+    if (route.tx.account && route.tx.account !== 'all') params.set('account', route.tx.account)
+    if (route.tx.month && route.tx.month !== 'all') params.set('month', route.tx.month)
+    if (route.tx.scope && route.tx.scope !== 'all') params.set('scope', route.tx.scope)
+  }
+  const qs = params.toString()
+  return qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+}
+
+function getInitialThemePref(): ThemePref {
+  const stored = localStorage.getItem('money-theme-v2')
+  if (stored === 'system' || stored === 'light' || stored === 'dark') return stored
+  return 'system'
+}
+
+export default function App() {
+  const [data, setData] = useState<FinancePayload | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
+  const [route, setRoute] = useState<RouteState>(readRouteFromUrl)
+  const [themePref, setThemePref] = useState<ThemePref>(getInitialThemePref)
+
+  // A year needs two months of data to get its own button; stray rows still count in All
+  const yearOptions = useMemo(() => {
+    if (!data) return []
+    const months = new Map<number, Set<string>>()
+    for (const t of data.transactions) {
+      if (!months.has(t.year)) months.set(t.year, new Set())
+      months.get(t.year)!.add(t.month)
+    }
+    const years = [...data.years].sort((a, b) => b - a)
+    const kept = years.filter((y) => (months.get(y)?.size ?? 0) >= 2)
+    return (kept.length ? kept : years).map(String)
+  }, [data])
+  const defaultYear: YearFilter = yearOptions[0] ?? 'all'
+  const year: YearFilter =
+    route.year === 'all' || yearOptions.includes(route.year) ? route.year : data ? defaultYear : route.year
+  const { tab, tx: txFilter, focus } = route
+
+  const yearTabs = useMemo(() => {
+    const shown = yearOptions.slice(0, MAX_YEAR_TABS)
+    if (year && year !== 'all' && !shown.includes(year)) shown.push(year)
+    return [...shown, 'all']
+  }, [yearOptions, year])
+
+  const navigate = useCallback(
+    (next: RouteState, opts?: { replace?: boolean; scrollTop?: boolean }) => {
+      setRoute(next)
+      const nextUrl = buildUrl(next, defaultYear)
+      const curUrl = `${window.location.pathname}${window.location.search}`
+      if (nextUrl !== curUrl) {
+        if (opts?.replace) window.history.replaceState(null, '', nextUrl)
+        else window.history.pushState(null, '', nextUrl)
+      }
+      if (opts?.scrollTop) {
+        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+      }
+    },
+    [defaultYear],
+  )
+
+  useEffect(() => {
+    const onPopState = () => setRoute(readRouteFromUrl())
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
+
+  useEffect(() => {
+    document.title = TAB_TITLES[tab]
+  }, [tab])
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)')
+    const apply = () => {
+      const resolved = themePref === 'system' ? (mq.matches ? 'dark' : 'light') : themePref
+      document.documentElement.setAttribute('data-theme', resolved)
+      document.documentElement.classList.toggle('dark', resolved === 'dark')
+    }
+    apply()
+    localStorage.setItem('money-theme-v2', themePref)
+    mq.addEventListener('change', apply)
+    return () => mq.removeEventListener('change', apply)
+  }, [themePref])
+
+  const cycleTheme = useCallback(() => {
+    setThemePref((cur) => {
+      const next: ThemePref = cur === 'system' ? 'light' : cur === 'light' ? 'dark' : 'system'
+      toast(`Theme: ${next[0].toUpperCase() + next.slice(1)}`)
+      return next
+    })
+  }, [])
+
+  const loadData = useCallback(async (forceRefresh = false) => {
+    try {
+      setRefreshing(forceRefresh)
+      const res = await fetch(forceRefresh ? '/api/refresh' : '/api/finance', {
+        method: forceRefresh ? 'POST' : 'GET',
+        headers: forceRefresh ? { 'Content-Type': 'application/json' } : undefined,
+        body: forceRefresh ? '{}' : undefined,
+      })
+      if (!res.ok) throw new Error(await res.text())
+      const payload = (await res.json()) as FinancePayload
+      setMoneyFormat(payload.profile.currency, payload.profile.locale)
+      setMerchantDomains(payload.merchantDomains)
+      setData(payload)
+      setError(null)
+      const failed = payload.sources.filter((s) => s.error && s.error !== 'disabled')
+      if (failed.length) toast.error(`${failed.map((s) => s.account || s.id).join(', ')}: ${failed[0].error}`)
+      else if (forceRefresh) toast.success(`Refreshed ${payload.transactions.length} transactions`)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      setError(msg)
+      if (forceRefresh) toast.error('Refresh failed')
+    } finally {
+      setRefreshing(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    loadData(false)
+  }, [loadData])
+
+  // Keyboard shortcuts: 1-5 switch tabs, in nav order
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      const next = VALID_TABS[Number(e.key) - 1]
+      if (next) navigate({ tab: next, year, tx: {} }, { scrollTop: true })
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [navigate, year])
+
+  const saveSettingsPatch = useCallback(async (patch: Partial<UserSettings>) => {
+    await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    })
+  }, [])
+
+  const yearTxns = useMemo(() => {
+    if (!data) return []
+    if (year === 'all') return data.transactions
+    const yrNum = Number(year)
+    return data.transactions.filter((t) => t.year === yrNum)
+  }, [data, year])
+
+  const openSavings = useMemo(() => {
+    if (!data) return { amount: 0, count: 0 }
+    const leakStatus = data.settings.leakStatus || {}
+    let amount = 0
+    let count = 0
+    for (const l of data.leaks) {
+      const st = leakStatus[l.id] || l.defaultStatus
+      if (st !== 'done' && st !== 'keep') {
+        amount += l.annualSavings
+        count += 1
+      }
+    }
+    return { amount, count }
+  }, [data])
+
+  const handleSelectTab = useCallback(
+    (nextTab: TabId) => {
+      navigate({ tab: nextTab, year, tx: {} }, { scrollTop: true })
+    },
+    [navigate, year],
+  )
+
+  const handleSelectYear = useCallback(
+    (nextYear: YearFilter) => {
+      const nextTx =
+        txFilter.month && nextYear !== 'all' && !txFilter.month.startsWith(`${nextYear}-`)
+          ? { ...txFilter, month: undefined }
+          : txFilter
+      navigate({ tab, year: nextYear, tx: nextTx, focus })
+    },
+    [navigate, tab, txFilter, focus],
+  )
+
+  const handleOverviewSelect = useCallback(
+    (next: { category?: string; month?: string }) => {
+      navigate({ tab: 'overview', year, tx: next }, { replace: true })
+    },
+    [navigate, year],
+  )
+
+  const handleChangeFocus = useCallback(
+    (next: string, replace = false) => {
+      navigate({ tab: 'trends', year, tx: {}, focus: next === 'all' ? undefined : next }, { replace })
+    },
+    [navigate, year],
+  )
+
+  const handleJumpTx = useCallback(
+    (filter: TxFilterJump) => {
+      const normalized: TxFilterJump = {
+        query: filter.query || filter.merchant || undefined,
+        category: filter.category && filter.category !== 'all' ? filter.category : undefined,
+        account: filter.account && filter.account !== 'all' ? filter.account : undefined,
+        month: filter.month && filter.month !== 'all' ? filter.month : undefined,
+        scope: filter.scope && filter.scope !== 'all' ? filter.scope : undefined,
+      }
+      navigate({ tab: 'transactions', year, tx: normalized }, { scrollTop: true })
+    },
+    [navigate, year],
+  )
+
+  const handleUpdateTxFilter = useCallback(
+    (nextTx: TxFilterJump) => {
+      navigate({ tab: 'transactions', year, tx: nextTx }, { replace: true })
+    },
+    [navigate, year],
+  )
+
+  const handleUpdateLeakStatus = useCallback(
+    (id: string, status: LeakStatus) => {
+      if (!data) return
+      const leak = data.leaks.find((l) => l.id === id)
+      const nextMap = { ...(data.settings.leakStatus || {}), [id]: status }
+      setData({
+        ...data,
+        settings: { ...data.settings, leakStatus: nextMap },
+      })
+      saveSettingsPatch({ leakStatus: nextMap })
+      if (leak) {
+        if (status === 'done') toast.success(`Done · +${fmtMoney(leak.annualSavings)}/yr locked in`)
+        else if (status === 'keep') toast(`Moved "${leak.title}" to Kept`)
+        else toast(`Moved "${leak.title}" back to To do`)
+      }
+    },
+    [data, saveSettingsPatch],
+  )
+
+  const handleUpdateTrim = useCallback(
+    (category: string, pct: number) => {
+      if (!data) return
+      const nextTrim = { ...(data.settings.lifestyleTrim || {}), [category]: pct }
+      setData({
+        ...data,
+        settings: { ...data.settings, lifestyleTrim: nextTrim },
+      })
+      saveSettingsPatch({ lifestyleTrim: nextTrim })
+    },
+    [data, saveSettingsPatch],
+  )
+
+  const handleRecategorize = useCallback(
+    (merchant: string, txId: string, category: string, applyToMerchant: boolean) => {
+      if (!data) return
+      const nextMerchantCats = applyToMerchant
+        ? { ...(data.settings.merchantCategories || {}), [merchant]: category }
+        : data.settings.merchantCategories || {}
+      const nextTxCats = applyToMerchant
+        ? data.settings.txCategories || {}
+        : { ...(data.settings.txCategories || {}), [txId]: category }
+
+      const nextTxns = data.transactions.map((t) =>
+        (applyToMerchant ? t.merchant === merchant : t.id === txId)
+          ? { ...t, category }
+          : t,
+      )
+      setData({
+        ...data,
+        transactions: nextTxns,
+        settings: {
+          ...data.settings,
+          merchantCategories: nextMerchantCats,
+          txCategories: nextTxCats,
+        },
+      })
+      saveSettingsPatch({
+        merchantCategories: nextMerchantCats,
+        txCategories: nextTxCats,
+      })
+      toast(`Moved ${merchant} → ${category}`)
+    },
+    [data, saveSettingsPatch],
+  )
+
+  const handleUpdatePlan = useCallback(
+    (patch: Partial<PlanSettings>) => {
+      if (!data) return
+      const nextPlan = { ...data.settings.plan, ...patch }
+      const nextSettings: UserSettings = {
+        ...data.settings,
+        plan: nextPlan,
+        ...(patch.monthlyRent !== undefined ? { monthlyRent: patch.monthlyRent } : {}),
+        ...(patch.monthlyCardBudget !== undefined
+          ? { monthlySpendTarget: patch.monthlyCardBudget }
+          : {}),
+      }
+      setData({
+        ...data,
+        settings: nextSettings,
+      })
+      saveSettingsPatch({
+        plan: nextPlan,
+        ...(patch.monthlyRent !== undefined ? { monthlyRent: patch.monthlyRent } : {}),
+        ...(patch.monthlyCardBudget !== undefined
+          ? { monthlySpendTarget: patch.monthlyCardBudget }
+          : {}),
+      })
+    },
+    [data, saveSettingsPatch],
+  )
+
+  const handleToggleBiz = useCallback(
+    (txId: string) => {
+      if (!data) return
+      const cur = data.transactions.find((t) => t.id === txId)
+      if (!cur) return
+      const nextVal = !cur.biz
+      const nextBiz = { ...(data.settings.bizOverrides || {}), [txId]: nextVal }
+      const nextTxns = data.transactions.map((t) => (t.id === txId ? { ...t, biz: nextVal } : t))
+      setData({
+        ...data,
+        transactions: nextTxns,
+        settings: { ...data.settings, bizOverrides: nextBiz },
+      })
+      saveSettingsPatch({ bizOverrides: nextBiz })
+      toast(nextVal ? `${cur.merchant} → ${data.business.label}` : `${cur.merchant} → Personal`)
+    },
+    [data, saveSettingsPatch],
+  )
+
+  return (
+    <TooltipProvider delayDuration={300}>
+      <header className="topbar">
+        <div className="topbar-inner">
+          <div className="flex items-center gap-6 h-full">
+            <Button
+              variant="ghost"
+              className="h-auto px-0 py-0 gap-2.5 text-[16.5px] font-[840] tracking-[-0.02em] text-foreground font-display hover:bg-transparent hover:opacity-80"
+              onClick={() => navigate({ tab: 'overview', year, tx: {} }, { scrollTop: true })}
+              title="Back to Overview"
+            >
+              <span className="brand-coin" aria-hidden="true">$</span>
+              <span>Money</span>
+            </Button>
+
+            <Tabs
+              value={tab}
+              onValueChange={(v) => handleSelectTab(v as TabId)}
+              className="h-full"
+            >
+              <TabsList variant="line">
+                {(
+                  [
+                    ['overview', 'Overview'],
+                    ['trends', 'Trends'],
+                    ['save', 'Save'],
+                    ['transactions', 'Transactions'],
+                    ['plan', 'Plan'],
+                  ] as [TabId, string][]
+                ).map(([id, label]) => (
+                  <TabsTrigger key={id} value={id} variant="line">
+                    {label}
+                    {id === 'save' && openSavings.count > 0 && <span className="nav-dot" />}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {yearOptions.length > 0 && (
+              <Tabs value={year} onValueChange={(v) => handleSelectYear(v)}>
+                <TabsList>
+                  {yearTabs.map((y) => (
+                    <TabsTrigger key={y} value={y} className="num">
+                      {y === 'all' ? 'All' : y}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+            )}
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => loadData(true)}
+                  disabled={refreshing}
+                  aria-label="Refresh statements"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                {refreshing ? 'Scanning statement files…' : 'Re-scan statement files'}
+              </TooltipContent>
+            </Tooltip>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={cycleTheme}
+                  aria-label="Toggle theme"
+                >
+                  {themePref === 'system' ? (
+                    <Monitor className="h-3.5 w-3.5" />
+                  ) : themePref === 'dark' ? (
+                    <Moon className="h-3.5 w-3.5" />
+                  ) : (
+                    <Sun className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                Theme: {themePref === 'system' ? 'System' : themePref === 'light' ? 'Light' : 'Dark'}
+              </TooltipContent>
+            </Tooltip>
+          </div>
+        </div>
+      </header>
+
+      <main className="main">
+        {error && (
+          <Card>
+            <CardContent className="flex items-center justify-between gap-3">
+              <span className="red">Error loading statements: {error}</span>
+              <Button variant="outline" size="xs" onClick={() => loadData(false)}>
+                Retry
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
+        {!data && !error && (
+          <div className="flex flex-col gap-4">
+            <div className="grid grid-cols-4 gap-3">
+              <Skeleton className="h-[84px]" />
+              <Skeleton className="h-[84px]" />
+              <Skeleton className="h-[84px]" />
+              <Skeleton className="h-[84px]" />
+            </div>
+            <Skeleton className="h-[220px]" />
+          </div>
+        )}
+
+        {data && tab === 'overview' && (
+          <OverviewTab
+            data={data}
+            year={year}
+            txns={yearTxns}
+            openSavings={openSavings}
+            selection={txFilter}
+            onSelect={handleOverviewSelect}
+            onJumpTx={handleJumpTx}
+            onOpenSave={() => handleSelectTab('save')}
+          />
+        )}
+
+        {data && tab === 'trends' && (
+          <TrendsTab
+            data={data}
+            year={year}
+            txns={yearTxns}
+            focus={focus || 'all'}
+            onChangeFocus={handleChangeFocus}
+            onJumpTx={handleJumpTx}
+          />
+        )}
+
+        {data && tab === 'save' && (
+          <SaveTab
+            data={data}
+            year={year}
+            txns={yearTxns}
+            onUpdateLeakStatus={handleUpdateLeakStatus}
+            onUpdateTrim={handleUpdateTrim}
+            onJumpTx={handleJumpTx}
+          />
+        )}
+
+        {data && tab === 'transactions' && (
+          <TransactionsTab
+            data={data}
+            txns={yearTxns}
+            filter={txFilter}
+            onChangeFilter={handleUpdateTxFilter}
+            onRecategorize={handleRecategorize}
+            onToggleBiz={handleToggleBiz}
+          />
+        )}
+
+        {data && tab === 'plan' && (
+          <PlanTab
+            data={data}
+            year={year}
+            txns={yearTxns}
+            refreshing={refreshing}
+            onRefresh={() => loadData(true)}
+            onUpdatePlan={handleUpdatePlan}
+            onJumpTx={handleJumpTx}
+          />
+        )}
+
+        {data && (
+          <div className="flex flex-wrap justify-between gap-2 px-0.5 py-1 text-[11.5px] text-muted-foreground num">
+            <span>
+              {yearTxns.length} of {data.transactions.length} transactions · updated{' '}
+              {data.generatedAt.replace('T', ' ')}
+            </span>
+            <span>Local only · {data.dataDir}</span>
+          </div>
+        )}
+      </main>
+
+      <Toaster theme={themePref} />
+    </TooltipProvider>
+  )
+}

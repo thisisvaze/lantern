@@ -1,0 +1,134 @@
+{
+  "normalize": [
+    [
+      "trader joe",
+      "Trader Joe's"
+    ],
+    [
+      "whole foods",
+      "Whole Foods"
+    ],
+    [
+      "safeway",
+      "Safeway"
+    ],
+    [
+      "chipotle",
+      "Chipotle"
+    ],
+    [
+      "netflix",
+      "Netflix"
+    ],
+    [
+      "spotify",
+      "Spotify"
+    ],
+    [
+      "xfinity",
+      "Xfinity"
+    ],
+    [
+      "verizon",
+      "Verizon"
+    ],
+    [
+      "equinox",
+      "Equinox"
+    ],
+    [
+      "icloud",
+      "Apple iCloud+"
+    ],
+    [
+      "cvs/pharmacy",
+      "CVS Pharmacy"
+    ],
+    [
+      "target \\d+",
+      "Target"
+    ],
+    [
+      "amazon\\.com",
+      "Amazon"
+    ],
+    [
+      "delta air",
+      "Delta"
+    ],
+    [
+      "united airlines",
+      "United"
+    ],
+    [
+      "marriott",
+      "Marriott"
+    ],
+    [
+      "adobe",
+      "Adobe"
+    ]
+  ],
+  "categories": {
+    "Groceries": [
+      "trader joe",
+      "whole foods",
+      "safeway"
+    ],
+    "Bills & Subs": [
+      "netflix",
+      "spotify",
+      "xfinity",
+      "verizon",
+      "equinox",
+      "icloud",
+      "adobe"
+    ],
+    "Travel": [
+      "delta",
+      "united",
+      "marriott"
+    ],
+    "Pharmacy": [
+      "cvs"
+    ],
+    "Shopping": [
+      "target"
+    ],
+    "Dining": [
+      "chipotle",
+      "sweetgreen"
+    ],
+    "Convenience": [
+      "corner market"
+    ]
+  },
+  "subscriptions": [
+    "Netflix",
+    "Spotify",
+    "Xfinity",
+    "Verizon",
+    "Equinox",
+    "Apple iCloud+",
+    "Adobe"
+  ],
+  "merchantDomains": {
+    "Trader Joe's": "traderjoes.com",
+    "Whole Foods": "wholefoodsmarket.com",
+    "Safeway": "safeway.com",
+    "Chipotle": "chipotle.com",
+    "Netflix": "netflix.com",
+    "Spotify": "spotify.com",
+    "Xfinity": "xfinity.com",
+    "Verizon": "verizon.com",
+    "Equinox": "equinox.com",
+    "CVS Pharmacy": "cvs.com",
+    "Target": "target.com",
+    "Delta": "delta.com",
+    "United": "united.com",
+    "Marriott": "marriott.com",
+    "Sweetgreen": "sweetgreen.com",
+    "Blue Bottle Coffee": "bluebottlecoffee.com",
+    "Adobe": "adobe.com"
+  }
+}
