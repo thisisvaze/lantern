@@ -1,18 +1,29 @@
 import { Fragment, useMemo, useState } from 'react'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronRight } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronRight, X } from 'lucide-react'
 import type { FinancePayload, Transaction, TxFilterJump, YearFilter } from '../types'
 import { dayLabel, fmtCompact, fmtMoney, monthLabel, monthYearLabel } from '../format'
 import { CategoryBadge, getCategoryColor, MerchantMark } from './Icons'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Progress } from '@/components/ui/progress'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+
+export type SpendingView = 'list' | 'table'
+
+/** What Spending shows; App keeps it in the URL. */
+export interface SpendingState {
+  /** 'all', 'ex-travel', or a category name (the breakdown then lists its merchants) */
+  focus: string
+  month?: string
+  view: SpendingView
+}
 
 interface Props {
   data: FinancePayload
   year: YearFilter
   txns: Transaction[]
-  /** 'all', 'ex-travel', or a category name (the table then breaks down by merchant) */
-  focus: string
-  onChangeFocus: (focus: string, replace?: boolean) => void
+  state: SpendingState
+  onChange: (next: SpendingState, replace?: boolean) => void
   onSelectYear: (year: YearFilter) => void
   onJumpTx: (filter: TxFilterJump) => void
 }
@@ -26,11 +37,17 @@ interface Span {
   partial: boolean
 }
 
+interface Readout {
+  label: string
+  col: string
+  name: string
+  value: number
+}
+
 const ALL = 'all'
 const EX_TRAVEL = 'ex-travel'
 const REST = '__rest__'
-const MAX_GRID_ROWS = 12
-const MAX_MERCHANTS = 11
+const MAX_ROWS = 12
 const MONTHS_12 = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12']
 
 // Day-of-year on a leap calendar, so both years are cut at the same day.
@@ -55,18 +72,19 @@ function onActivateKey(fn: () => void) {
   }
 }
 
-export function SpendingTab({
-  data,
-  year,
-  txns,
-  focus: rawFocus,
-  onChangeFocus,
-  onSelectYear,
-  onJumpTx,
-}: Props) {
+export function SpendingTab({ data, year, txns, state, onChange, onSelectYear, onJumpTx }: Props) {
   const focus =
-    rawFocus === ALL || rawFocus === EX_TRAVEL || data.categories.includes(rawFocus) ? rawFocus : ALL
+    state.focus === ALL || state.focus === EX_TRAVEL || data.categories.includes(state.focus) ? state.focus : ALL
   const focusCategory = focus === ALL || focus === EX_TRAVEL ? null : focus
+
+  const activeMonth = useMemo(() => {
+    const m = state.month
+    return m && txns.some((t) => t.month === m) ? m : null
+  }, [state.month, txns])
+
+  const update = (patch: Partial<SpendingState>, replace = false) =>
+    onChange({ focus, month: activeMonth || undefined, view: state.view, ...patch }, replace)
+  const changeFocus = (next: string, replace = false) => update({ focus: next }, replace)
 
   const { scoped, allScoped } = useMemo(() => {
     const match = (t: Transaction) =>
@@ -129,18 +147,31 @@ export function SpendingTab({
         focusCategory={focusCategory}
         avgMonthly={avgMonthly}
         target={focus === ALL ? data.settings.monthlySpendTarget : 0}
-        onChangeFocus={onChangeFocus}
+        onChangeFocus={changeFocus}
       />
-      <MonthGrid
+      <MonthlyBars
+        year={year}
+        txns={txns}
+        scoped={scoped}
+        excludeTravel={focus === EX_TRAVEL}
+        focusCategory={focusCategory}
+        activeMonth={activeMonth}
+        target={data.settings.monthlySpendTarget}
+        onSelectMonth={(m) => update({ month: m || undefined }, true)}
+        onJumpTx={onJumpTx}
+      />
+      <Breakdown
         year={year}
         txns={txns}
         scoped={scoped}
         focusCategory={focusCategory}
-        onChangeFocus={onChangeFocus}
+        activeMonth={activeMonth}
+        view={state.view}
+        onChangeView={(v) => update({ view: v }, true)}
+        onChangeFocus={changeFocus}
         onSelectYear={onSelectYear}
         onJumpTx={onJumpTx}
       />
-      {!focusCategory && <TopMerchants txns={scoped} onJumpTx={onJumpTx} />}
     </>
   )
 }
@@ -237,7 +268,341 @@ function Hero({
   )
 }
 
-/* ---------- Every category, month by month (or year by year for All). ---------- */
+/* ---------- One chart: each month, in the scope of the number above. ---------- */
+
+function MonthlyBars({
+  year,
+  txns,
+  scoped,
+  excludeTravel,
+  focusCategory,
+  activeMonth,
+  target,
+  onSelectMonth,
+  onJumpTx,
+}: {
+  year: YearFilter
+  txns: Transaction[]
+  scoped: Transaction[]
+  excludeTravel: boolean
+  focusCategory: string | null
+  activeMonth: string | null
+  target: number
+  onSelectMonth: (month: string | null) => void
+  onJumpTx: (filter: TxFilterJump) => void
+}) {
+  // Hovered bar is read out in the card header, so nothing floats over the chart.
+  const [hover, setHover] = useState<{ ym: string; net: number } | null>(null)
+
+  const series = useMemo(() => {
+    const byMonth = new Map<string, number>()
+    for (const t of scoped) {
+      byMonth.set(t.month, (byMonth.get(t.month) || 0) + t.amount)
+    }
+    const keys =
+      year !== 'all'
+        ? MONTHS_12.map((m) => `${year}-${m}`)
+        : Array.from(new Set(txns.map((t) => t.month))).sort().slice(-12)
+    return keys.map((ym) => {
+      const net = byMonth.get(ym) || 0
+      return { ym, label: monthLabel(ym), net, total: Math.max(0, net) }
+    })
+  }, [txns, scoped, year])
+
+  const maxBar = useMemo(() => {
+    const peak = Math.max(...series.map((b) => b.total), 1)
+    if (focusCategory) return peak
+    const scale = excludeTravel ? target : target + 600
+    return Math.max(scale * 1.15, peak, 100)
+  }, [series, excludeTravel, focusCategory, target])
+
+  const targetLineVal = excludeTravel && !focusCategory ? target : 0
+
+  const chartTint = useMemo(() => {
+    if (!focusCategory) return undefined
+    const color = getCategoryColor(focusCategory)
+    return {
+      '--bar-muted': `color-mix(in srgb, ${color} 42%, transparent)`,
+      '--bar': color,
+      '--bar-active': color,
+    } as React.CSSProperties
+  }, [focusCategory])
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center gap-2.5 min-w-0">
+          <CardTitle className="shrink-0">Monthly spend</CardTitle>
+          {activeMonth && (
+            <Button variant="outline" size="xs" onClick={() => onSelectMonth(null)}>
+              {monthYearLabel(activeMonth)}
+              <X className="h-3 w-3" />
+            </Button>
+          )}
+          {(focusCategory || activeMonth) && (
+            <Button
+              variant="link"
+              className="text-[12px]"
+              onClick={() => onJumpTx({ category: focusCategory || undefined, month: activeMonth || undefined })}
+            >
+              View txns →
+            </Button>
+          )}
+        </div>
+        <CardDescription className="num truncate">
+          {hover && (
+            <>
+              {focusCategory ? `${focusCategory} · ` : ''}
+              {monthYearLabel(hover.ym)}{' '}
+              <strong className={`font-[680] ${hover.net < 0 ? 'green' : 'text-foreground'}`}>
+                {fmtMoney(hover.net, 2)}
+              </strong>
+            </>
+          )}
+        </CardDescription>
+      </CardHeader>
+
+      <CardContent className="pt-4 pb-3">
+        <div className="chart-bars" style={chartTint} onMouseLeave={() => setHover(null)}>
+          {targetLineVal > 0 && (
+            <div className="target-overlay">
+              <div className="target-line" style={{ bottom: `${Math.min(100, (targetLineVal / maxBar) * 100)}%` }}>
+                <span className="target-tag num">{fmtMoney(targetLineVal)} target</span>
+              </div>
+            </div>
+          )}
+
+          {series.map((b) => {
+            const pct = Math.max(0, Math.min(100, (b.total / maxBar) * 100))
+            const isSelected = activeMonth === b.ym
+            const isOver = targetLineVal > 0 && b.total > targetLineVal
+            const read = () => setHover({ ym: b.ym, net: b.net })
+            return (
+              <button
+                key={b.ym}
+                className={`chart-col ${isSelected ? 'selected' : ''} ${isOver ? 'over' : ''}`}
+                onClick={() => onSelectMonth(isSelected ? null : b.ym)}
+                onMouseEnter={read}
+                onFocus={read}
+                onBlur={() => setHover(null)}
+              >
+                <span className={`chart-amt num ${b.net < -0.5 ? 'green' : ''}`}>
+                  {Math.abs(b.net) >= 0.5 ? fmtCompact(b.net) : ''}
+                </span>
+                <div className="chart-bar-track">
+                  <div className="chart-bar" style={{ height: `${b.total > 0 ? Math.max(pct, 3) : 0}%` }} />
+                </div>
+                <span className="chart-label">{b.label}</span>
+              </button>
+            )
+          })}
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+/* ---------- One list: where it went, as a list or month by month (year by year for All). ---------- */
+
+function Breakdown({
+  year,
+  txns,
+  scoped,
+  focusCategory,
+  activeMonth,
+  view,
+  onChangeView,
+  onChangeFocus,
+  onSelectYear,
+  onJumpTx,
+}: {
+  year: YearFilter
+  txns: Transaction[]
+  scoped: Transaction[]
+  focusCategory: string | null
+  activeMonth: string | null
+  view: SpendingView
+  onChangeView: (view: SpendingView) => void
+  onChangeFocus: (focus: string, replace?: boolean) => void
+  onSelectYear: (year: YearFilter) => void
+  onJumpTx: (filter: TxFilterJump) => void
+}) {
+  const [hoverCell, setHoverCell] = useState<Readout | null>(null)
+  const byMerchant = focusCategory !== null
+
+  const monthTxns = useMemo(
+    () => (activeMonth ? scoped.filter((t) => t.month === activeMonth) : scoped),
+    [scoped, activeMonth],
+  )
+  const monthTotal = useMemo(() => monthTxns.reduce((s, t) => s + t.amount, 0), [monthTxns])
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center gap-2.5 min-w-0">
+          <CardTitle className="shrink-0">
+            {byMerchant ? 'Merchants' : 'Categories'}
+            {view === 'list' && activeMonth ? ` · ${monthYearLabel(activeMonth)}` : ''}
+          </CardTitle>
+          <CardDescription className="num truncate">
+            {view === 'table'
+              ? hoverCell && (
+                  <>
+                    {hoverCell.label} · {hoverCell.name}{' '}
+                    <strong className={`font-[680] ${hoverCell.value < 0 ? 'green' : 'text-foreground'}`}>
+                      {fmtMoney(hoverCell.value, 2)}
+                    </strong>
+                  </>
+                )
+              : activeMonth && fmtMoney(monthTotal)}
+          </CardDescription>
+        </div>
+        <Tabs value={view} onValueChange={(v) => onChangeView(v as SpendingView)}>
+          <TabsList>
+            <TabsTrigger value="list">List</TabsTrigger>
+            <TabsTrigger value="table">{year === 'all' ? 'By year' : 'By month'}</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </CardHeader>
+
+      {view === 'list' ? (
+        <BreakdownList
+          txns={monthTxns}
+          focusCategory={focusCategory}
+          activeMonth={activeMonth}
+          onChangeFocus={onChangeFocus}
+          onJumpTx={onJumpTx}
+        />
+      ) : (
+        <MonthGrid
+          year={year}
+          txns={txns}
+          scoped={scoped}
+          focusCategory={focusCategory}
+          activeMonth={activeMonth}
+          hoverCell={hoverCell}
+          onHover={setHoverCell}
+          onChangeFocus={onChangeFocus}
+          onSelectYear={onSelectYear}
+          onJumpTx={onJumpTx}
+        />
+      )}
+    </Card>
+  )
+}
+
+interface ListRow {
+  key: string
+  label: string
+  category: string
+  rest: boolean
+  total: number
+  pct: number
+}
+
+function BreakdownList({
+  txns,
+  focusCategory,
+  activeMonth,
+  onChangeFocus,
+  onJumpTx,
+}: {
+  txns: Transaction[]
+  focusCategory: string | null
+  activeMonth: string | null
+  onChangeFocus: (focus: string, replace?: boolean) => void
+  onJumpTx: (filter: TxFilterJump) => void
+}) {
+  const byMerchant = focusCategory !== null
+  const month = activeMonth || undefined
+
+  const rows = useMemo<ListRow[]>(() => {
+    const map = new Map<string, { total: number; category: string }>()
+    for (const t of txns) {
+      const key = byMerchant ? t.merchant : t.category
+      const cur = map.get(key) || { total: 0, category: t.category }
+      cur.total += t.amount
+      map.set(key, cur)
+    }
+    const list = Array.from(map.entries())
+      .map(([key, v]) => ({ key, label: key, category: v.category, rest: false, total: v.total }))
+      .filter((r) => Math.abs(r.total) >= 0.5)
+      .sort((a, b) => b.total - a.total)
+    const grand = list.reduce((s, r) => s + Math.max(0, r.total), 0) || 1
+    let out = list.map((r) => ({ ...r, pct: (Math.max(0, r.total) / grand) * 100 }))
+    if (byMerchant && out.length > MAX_ROWS + 1) {
+      const tail = out.slice(MAX_ROWS)
+      out = [
+        ...out.slice(0, MAX_ROWS),
+        {
+          key: REST,
+          label: `${tail.length} more`,
+          category: tail[0].category,
+          rest: true,
+          total: tail.reduce((s, r) => s + r.total, 0),
+          pct: tail.reduce((s, r) => s + r.pct, 0),
+        },
+      ]
+    }
+    return out
+  }, [txns, byMerchant])
+
+  if (rows.length === 0) {
+    return <CardContent className="text-[12.5px] text-muted-foreground">Nothing here yet.</CardContent>
+  }
+
+  return (
+    <div className="divide-y divide-[var(--border-subtle)]">
+      {rows.map((r) => {
+        const jump: TxFilterJump = byMerchant
+          ? { category: focusCategory || undefined, merchant: r.rest ? undefined : r.key, month }
+          : { category: r.key, month }
+        // Categories drill in; merchants open their transactions
+        const open = () => (byMerchant ? onJumpTx(jump) : onChangeFocus(r.key))
+        return (
+          <div
+            key={r.key}
+            className="cat-row"
+            onClick={open}
+            onKeyDown={onActivateKey(open)}
+            role="button"
+            tabIndex={0}
+            title={byMerchant ? undefined : `See ${r.label} on its own`}
+          >
+            <span className="inline-flex items-center gap-2.5 text-[13px] font-[640] text-foreground truncate">
+              {r.rest ? (
+                <span className="truncate pl-[34px] text-muted-foreground">{r.label}</span>
+              ) : (
+                <>
+                  {byMerchant ? (
+                    <MerchantMark merchant={r.key} category={r.category} size={24} />
+                  ) : (
+                    <CategoryBadge category={r.key} size={24} />
+                  )}
+                  <span className="truncate">{r.label}</span>
+                </>
+              )}
+            </span>
+            <Progress value={Math.max(2, r.pct)} indicatorStyle={{ background: getCategoryColor(r.category) }} />
+            <span className="text-[12px] text-muted-foreground text-right num">{r.pct.toFixed(0)}%</span>
+            <button
+              className="cat-open num"
+              title={`View ${r.rest ? focusCategory : r.label} transactions`}
+              onClick={(e) => {
+                e.stopPropagation()
+                onJumpTx(jump)
+              }}
+              onKeyDown={(e) => e.stopPropagation()}
+            >
+              {fmtMoney(r.total)}
+              <ArrowRight size={12} />
+            </button>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
 
 interface Col {
   key: string
@@ -245,7 +610,7 @@ interface Col {
   name: string
 }
 
-interface Row {
+interface GridRow {
   key: string
   label: string
   category: string
@@ -259,6 +624,9 @@ function MonthGrid({
   txns,
   scoped,
   focusCategory,
+  activeMonth,
+  hoverCell,
+  onHover,
   onChangeFocus,
   onSelectYear,
   onJumpTx,
@@ -267,14 +635,15 @@ function MonthGrid({
   txns: Transaction[]
   scoped: Transaction[]
   focusCategory: string | null
+  activeMonth: string | null
+  hoverCell: Readout | null
+  onHover: (cell: Readout | null) => void
   onChangeFocus: (focus: string, replace?: boolean) => void
   onSelectYear: (year: YearFilter) => void
   onJumpTx: (filter: TxFilterJump) => void
 }) {
   const byMerchant = focusCategory !== null
   const byYear = year === 'all'
-  // Hovered cell is read out in the card header, so nothing floats over the neighbours.
-  const [hoverCell, setHoverCell] = useState<{ label: string; col: Col; value: number } | null>(null)
 
   const cols = useMemo<Col[]>(() => {
     if (!byYear) {
@@ -290,7 +659,7 @@ function MonthGrid({
 
   const grid = useMemo(() => {
     const col = new Map(cols.map((c, i) => [c.key, i]))
-    const map = new Map<string, Row>()
+    const map = new Map<string, GridRow>()
     for (const t of scoped) {
       const i = col.get(byYear ? String(t.year) : t.month)
       if (i === undefined) continue
@@ -307,10 +676,10 @@ function MonthGrid({
     const all = Array.from(map.values())
     const colTotals = cols.map((_, i) => all.reduce((s, r) => s + r.cells[i], 0))
     let rows = all.filter((r) => r.cells.some((v) => Math.abs(v) >= 0.5)).sort((a, b) => b.total - a.total)
-    if (byMerchant && rows.length > MAX_GRID_ROWS + 1) {
-      const tail = rows.slice(MAX_GRID_ROWS)
+    if (byMerchant && rows.length > MAX_ROWS + 1) {
+      const tail = rows.slice(MAX_ROWS)
       rows = [
-        ...rows.slice(0, MAX_GRID_ROWS),
+        ...rows.slice(0, MAX_ROWS),
         {
           key: REST,
           label: `${tail.length} more`,
@@ -329,13 +698,13 @@ function MonthGrid({
     }
   }, [scoped, cols, byYear, byMerchant])
 
-  const rowJump = (row: Row): TxFilterJump =>
+  const rowJump = (row: GridRow): TxFilterJump =>
     byMerchant
       ? { category: focusCategory || undefined, merchant: row.rest ? undefined : row.key }
       : { category: row.key }
 
   // Months open their transactions; years switch the whole page to that year.
-  const openCell = (row: Row | null, c: Col) => {
+  const openCell = (row: GridRow | null, c: Col) => {
     if (byYear) onSelectYear(c.key)
     else onJumpTx(row ? { ...rowJump(row), month: c.key } : { month: c.key, category: focusCategory || undefined })
   }
@@ -356,171 +725,103 @@ function MonthGrid({
     </span>
   )
 
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{byYear ? 'By year' : 'By month'}</CardTitle>
-        <CardDescription className="num truncate">
-          {hoverCell && (
-            <>
-              {hoverCell.label} · {hoverCell.col.name}{' '}
-              <strong className={`font-[680] ${hoverCell.value < 0 ? 'green' : 'text-foreground'}`}>
-                {fmtMoney(hoverCell.value, 2)}
-              </strong>
-            </>
-          )}
-        </CardDescription>
-      </CardHeader>
-
-      {grid.rows.length === 0 ? (
-        <CardContent className="text-[12.5px] text-muted-foreground">Nothing here yet.</CardContent>
-      ) : (
-        <div className="overflow-x-auto">
-          <div
-            className="mx num"
-            style={{
-              gridTemplateColumns: byYear
-                ? `minmax(178px, 1fr) repeat(${cols.length}, 104px) 84px`
-                : `178px repeat(${cols.length}, minmax(0, 1fr)) 84px`,
-            }}
-            onMouseOver={(e) => {
-              if (!(e.target as HTMLElement).closest('button.mx-cell')) setHoverCell(null)
-            }}
-            onMouseLeave={() => setHoverCell(null)}
-          >
-            <span />
-            {cols.map((c) => (
-              <button
-                key={c.key}
-                className={`mx-head ${hoverCell?.col.key === c.key ? 'on' : ''}`}
-                onClick={() => openCell(null, c)}
-                title={byYear ? `See ${c.name}` : `View ${c.name} transactions`}
-              >
-                {c.label}
-              </button>
-            ))}
-            <span className="mx-head mx-end">Total</span>
-
-            {grid.rows.map((row) => {
-              const tint = getCategoryColor(row.category)
-              const label = row.rest ? (
-                <span className="truncate pl-[30px] text-muted-foreground">{row.label}</span>
-              ) : (
-                <>
-                  {byMerchant ? (
-                    <MerchantMark merchant={row.key} category={row.category} size={22} />
-                  ) : (
-                    <CategoryBadge category={row.category} size={22} />
-                  )}
-                  <span className="truncate">{row.label}</span>
-                </>
-              )
-              return (
-                <Fragment key={row.key}>
-                  {row.rest ? (
-                    <span className="mx-label">{label}</span>
-                  ) : (
-                    <button
-                      className="mx-label clickable"
-                      onClick={() => (byMerchant ? onJumpTx(rowJump(row)) : onChangeFocus(row.key))}
-                      title={byMerchant ? `View ${row.label} transactions` : `See ${row.label} on its own`}
-                    >
-                      {label}
-                      {!byMerchant && <ChevronRight className="mx-drill" size={13} />}
-                    </button>
-                  )}
-                  {row.cells.map((v, i) => {
-                    const c = cols[i]
-                    if (Math.abs(v) < 0.5) {
-                      return <span key={c.key} className="mx-cell empty" />
-                    }
-                    const heat = v > 0 && !row.rest ? Math.sqrt(Math.min(1, v / grid.peak)) : 0
-                    const read = () => setHoverCell({ label: row.label, col: c, value: v })
-                    return (
-                      <button
-                        key={c.key}
-                        className={`mx-cell ${v < 0 ? 'green' : ''}`}
-                        style={
-                          v > 0
-                            ? { background: `color-mix(in srgb, ${tint} ${Math.round(7 + heat * 45)}%, transparent)` }
-                            : undefined
-                        }
-                        onMouseEnter={read}
-                        onFocus={read}
-                        onBlur={() => setHoverCell(null)}
-                        onClick={() => openCell(row, c)}
-                      >
-                        {cellText(v)}
-                      </button>
-                    )
-                  })}
-                  {total(row.total, byMerchant ? null : rowJump(row), row.label)}
-                </Fragment>
-              )
-            })}
-
-            <span className="mx-label mx-foot text-muted-foreground">Total</span>
-            {grid.colTotals.map((v, i) => (
-              <span key={cols[i].key} className="mx-cell mx-foot">
-                {Math.abs(v) >= 0.5 ? cellText(v) : ''}
-              </span>
-            ))}
-            {total(grid.total, focusCategory ? { category: focusCategory } : null, focusCategory || '', true)}
-          </div>
-        </div>
-      )}
-    </Card>
-  )
-}
-
-/* ---------- Where it went: the biggest merchants in the same scope as the table. ---------- */
-
-function TopMerchants({ txns, onJumpTx }: { txns: Transaction[]; onJumpTx: (filter: TxFilterJump) => void }) {
-  const merchants = useMemo(() => {
-    const map = new Map<string, { total: number; count: number; category: string }>()
-    for (const t of txns) {
-      const cur = map.get(t.merchant) || { total: 0, count: 0, category: t.category }
-      cur.total += t.amount
-      cur.count += 1
-      map.set(t.merchant, cur)
-    }
-    return Array.from(map.entries())
-      .map(([merchant, v]) => ({ merchant, ...v }))
-      .filter((m) => m.total > 0)
-      .sort((a, b) => b.total - a.total)
-      .slice(0, MAX_MERCHANTS)
-  }, [txns])
-
-  if (merchants.length === 0) return null
+  if (grid.rows.length === 0) {
+    return <CardContent className="text-[12.5px] text-muted-foreground">Nothing here yet.</CardContent>
+  }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Top merchants</CardTitle>
-      </CardHeader>
-      <div className="divide-y divide-[var(--border-subtle)]">
-        {merchants.map((m) => (
-          <div
-            key={m.merchant}
-            className="flex items-center justify-between gap-3 px-[18px] py-2.5 cursor-pointer hover:bg-[var(--hover)] transition-colors"
-            onClick={() => onJumpTx({ merchant: m.merchant })}
-            onKeyDown={onActivateKey(() => onJumpTx({ merchant: m.merchant }))}
-            role="button"
-            tabIndex={0}
+    <div className="overflow-x-auto">
+      <div
+        className="mx num"
+        style={{
+          gridTemplateColumns: byYear
+            ? `minmax(178px, 1fr) repeat(${cols.length}, 104px) 84px`
+            : `178px repeat(${cols.length}, minmax(0, 1fr)) 84px`,
+        }}
+        onMouseOver={(e) => {
+          if (!(e.target as HTMLElement).closest('button.mx-cell')) onHover(null)
+        }}
+        onMouseLeave={() => onHover(null)}
+      >
+        <span />
+        {cols.map((c) => (
+          <button
+            key={c.key}
+            className={`mx-head ${hoverCell?.col === c.key || activeMonth === c.key ? 'on' : ''}`}
+            onClick={() => openCell(null, c)}
+            title={byYear ? `See ${c.name}` : `View ${c.name} transactions`}
           >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <MerchantMark merchant={m.merchant} category={m.category} size={26} />
-              <div className="min-w-0">
-                <div className="font-semibold text-[13px] text-foreground truncate">{m.merchant}</div>
-                <div className="text-[11.5px] text-muted-foreground num">
-                  {m.count} {m.count === 1 ? 'visit' : 'visits'} · {m.category}
-                </div>
-              </div>
-            </div>
-            <span className="font-[680] text-[13px] num shrink-0">{fmtMoney(m.total)}</span>
-          </div>
+            {c.label}
+          </button>
         ))}
+        <span className="mx-head mx-end">Total</span>
+
+        {grid.rows.map((row) => {
+          const tint = getCategoryColor(row.category)
+          const label = row.rest ? (
+            <span className="truncate pl-[30px] text-muted-foreground">{row.label}</span>
+          ) : (
+            <>
+              {byMerchant ? (
+                <MerchantMark merchant={row.key} category={row.category} size={22} />
+              ) : (
+                <CategoryBadge category={row.category} size={22} />
+              )}
+              <span className="truncate">{row.label}</span>
+            </>
+          )
+          return (
+            <Fragment key={row.key}>
+              {row.rest ? (
+                <span className="mx-label">{label}</span>
+              ) : (
+                <button
+                  className="mx-label clickable"
+                  onClick={() => (byMerchant ? onJumpTx(rowJump(row)) : onChangeFocus(row.key))}
+                  title={byMerchant ? `View ${row.label} transactions` : `See ${row.label} on its own`}
+                >
+                  {label}
+                  {!byMerchant && <ChevronRight className="mx-drill" size={13} />}
+                </button>
+              )}
+              {row.cells.map((v, i) => {
+                const c = cols[i]
+                if (Math.abs(v) < 0.5) {
+                  return <span key={c.key} className="mx-cell empty" />
+                }
+                const heat = v > 0 && !row.rest ? Math.sqrt(Math.min(1, v / grid.peak)) : 0
+                const read = () => onHover({ label: row.label, col: c.key, name: c.name, value: v })
+                return (
+                  <button
+                    key={c.key}
+                    className={`mx-cell ${v < 0 ? 'green' : ''}`}
+                    style={
+                      v > 0
+                        ? { background: `color-mix(in srgb, ${tint} ${Math.round(7 + heat * 45)}%, transparent)` }
+                        : undefined
+                    }
+                    onMouseEnter={read}
+                    onFocus={read}
+                    onBlur={() => onHover(null)}
+                    onClick={() => openCell(row, c)}
+                  >
+                    {cellText(v)}
+                  </button>
+                )
+              })}
+              {total(row.total, byMerchant ? null : rowJump(row), row.label)}
+            </Fragment>
+          )
+        })}
+
+        <span className="mx-label mx-foot text-muted-foreground">Total</span>
+        {grid.colTotals.map((v, i) => (
+          <span key={cols[i].key} className="mx-cell mx-foot">
+            {Math.abs(v) >= 0.5 ? cellText(v) : ''}
+          </span>
+        ))}
+        {total(grid.total, focusCategory ? { category: focusCategory } : null, focusCategory || '', true)}
       </div>
-    </Card>
+    </div>
   )
 }
