@@ -162,12 +162,20 @@ class Returns(unittest.TestCase):
             "2026-05-01,SHOE SHOP,80.00\n"
             "2026-05-05,SHOE SHOP,-80.00\n"
             "2026-05-02,CAFE,4.50\n"
+            "2026-01-02,OLD SHOP,-30.00\n"
+            "2026-06-01,CAFE,-1.50\n"
         )
         p = build_payload(make_data(csv_source(), {"s/a.csv": rows}))
         returned = {(t["merchant"], t["amount"]) for t in p["transactions"] if t.get("returned")}
         # Exact refund pairs; the three-part one needs receipt item names, which plain CSVs lack
         self.assertEqual(returned, {("Shoe Shop", 80.0), ("Shoe Shop", -80.0)})
         self.assertEqual(p["returnsPaired"], 1)
+        spend = {}
+        for t in p["transactions"]:
+            spend[t["merchant"]] = round(spend.get(t["merchant"], 0) + t["spend"], 2)
+        # Leftover refunds fold into their purchase; one with no purchase isn't spending at all
+        self.assertEqual(spend, {"Big Box Store": 0.0, "Shoe Shop": 0.0, "CAFE": 3.0, "Old Shop": 0.0})
+        self.assertFalse([t for t in p["transactions"] if t["spend"] < 0])
 
 
 class Demo(unittest.TestCase):

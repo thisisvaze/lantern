@@ -53,6 +53,14 @@ Everything below lives in the data folder. Only `lantern.config.json` is require
     }
   },
 
+  "returns": {
+    "enabled": true,                      // pair returns with purchases, fold refunds into what they refund
+    "windowDays": 120,                    // a same-amount refund counts within this many days
+    "itemWindowDays": 365,                // a refund for the same receipt item counts this long after
+    "refundWindowDays": 180,              // a partial refund is applied to a purchase this recent
+    "minAmount": 20
+  },
+
   "spending": {
     "monthlyRent": 0,                     // rent paid outside the cards, shown next to spending
     "monthlySpendTarget": 0,              // compared with your monthly spending without travel, under the Spending total

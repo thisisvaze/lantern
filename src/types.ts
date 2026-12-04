@@ -16,8 +16,10 @@ export interface Transaction {
   itemDetail?: string | null
   tag?: string | null
   biz?: boolean
-  /** Date the return settled, when this purchase or refund cancels out another. Not spending. */
+  /** Date the return settled, when this purchase or refund cancels out another. */
   returned?: string | null
+  /** This row's share of real spending: refunds folded into their purchase, returned pairs 0. */
+  spend?: number
   source: string
 }
 

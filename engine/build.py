@@ -140,6 +140,7 @@ def build_payload(data_dir: Path, today: date | None = None) -> dict[str, Any]:
             t["biz"] = bool(b_ov[t["id"]])
 
     returns_paired = returns.pair(all_txns, config)
+    refund_stats = returns.apply_refunds(all_txns, config)
 
     # Categories from a typo or an old override still show up in the UI, and `check` flags them
     unknown = sorted({t["category"] for t in all_txns} - set(categories))
@@ -199,6 +200,7 @@ def build_payload(data_dir: Path, today: date | None = None) -> dict[str, Any]:
         "enrichmentStats": enrich_stats,
         "costco": costco_stats,
         "returnsPaired": returns_paired,
+        "refunds": refund_stats,
         "settings": settings,
     }
     paths.state.mkdir(parents=True, exist_ok=True)

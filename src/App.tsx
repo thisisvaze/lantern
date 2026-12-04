@@ -265,12 +265,21 @@ export default function App() {
     return data.transactions.filter((t) => t.year === yrNum)
   }, [data, year])
 
-  // Returned purchases and their refunds cancel out: Transactions lists them, spending views skip them
-  const spendData = useMemo(
-    () => (data ? { ...data, transactions: data.transactions.filter((t) => !t.returned) } : null),
-    [data],
-  )
-  const spendTxns = useMemo(() => yearTxns.filter((t) => !t.returned), [yearTxns])
+  // Spending views count what was really spent: refunds are folded into their purchases by the
+  // engine (`spend`), so returned items and refunds never show up as spending or negative months.
+  // Transactions still lists every row as charged.
+  const spendData = useMemo(() => {
+    if (!data) return null
+    const transactions = data.transactions
+      .filter((t) => (t.spend ?? t.amount) !== 0)
+      .map((t) => (t.spend === undefined || t.spend === t.amount ? t : { ...t, amount: t.spend }))
+    return { ...data, transactions }
+  }, [data])
+  const spendTxns = useMemo(() => {
+    if (!spendData) return []
+    if (year === 'all') return spendData.transactions
+    return spendData.transactions.filter((t) => t.year === Number(year))
+  }, [spendData, year])
 
   const openSavingsCount = useMemo(() => {
     if (!data) return 0

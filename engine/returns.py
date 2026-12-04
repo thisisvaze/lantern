@@ -9,7 +9,15 @@ and within 2% of the price (fees and tax rounding). Both sides get
 `returned` (the date it was settled) and a "Returned" tag; the dashboard leaves them out of
 spending and shows them in Transactions.
 
-Config: "returns": {"enabled": true, "windowDays": 120, "itemWindowDays": 365, "minAmount": 20}
+Every other refund is then applied to the purchase it belongs to: the same named item when the
+receipts say so, otherwise the nearest earlier purchase at the same merchant within the refund
+window. Each transaction gets `spend`, its share of real spending: 0 for returned pairs and for
+refunds already applied, the purchase minus its refunds for partly refunded ones, and 0 for
+refunds whose purchase isn't in the statements. Spending views sum `spend`, so a refund never
+shows up as a negative month; Transactions still lists every row.
+
+Config: "returns": {"enabled": true, "windowDays": 120, "itemWindowDays": 365, "minAmount": 20,
+                    "refundWindowDays": 180}
 """
 
 from __future__ import annotations
@@ -66,6 +74,47 @@ def _find(p: dict[str, Any], credits: list[dict[str, Any]], window: int, item_wi
         if same_item(c) and 0 <= _days(p["date"], c["date"]) <= item_window and abs(_cents(c["amount"]) - target) <= target * 0.02:
             return [c]
     return None
+
+
+def apply_refunds(txns: list[dict[str, Any]], config: dict[str, Any]) -> dict[str, int]:
+    """Net leftover refunds into their purchases and set `spend` on every transaction."""
+    cfg = config.get("returns") or {}
+    window = int(cfg.get("refundWindowDays", 180))
+    item_window = int(cfg.get("itemWindowDays", 365))
+    for t in txns:
+        t["spend"] = 0.0 if t.get("returned") else t["amount"]
+    if cfg.get("enabled") is False:
+        return {"applied": 0, "orphaned": 0}
+
+    by_merchant: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for t in txns:
+        if not t.get("returned"):
+            by_merchant[_merchant_key(t["merchant"])].append(t)
+
+    applied = orphaned = 0
+    for items in by_merchant.values():
+        purchases = sorted((t for t in items if t["amount"] > 0), key=lambda t: t["date"], reverse=True)
+        for c in sorted((t for t in items if t["amount"] < 0), key=lambda t: t["date"]):
+            left = -c["amount"]
+            product = _items(c)
+            earlier = [p for p in purchases if 0 <= _days(p["date"], c["date"]) and p["spend"] > 0.004]
+            same = [p for p in earlier if product and product & _items(p) and _days(p["date"], c["date"]) <= item_window]
+            near = [p for p in earlier if _days(p["date"], c["date"]) <= window and p not in same]
+            for p in same + near:
+                take = min(left, p["spend"])
+                p["spend"] = round(p["spend"] - take, 2)
+                if p.get("tag") in (None, "Partly refunded"):
+                    p["tag"] = "Returned" if p["spend"] <= 0.004 else "Partly refunded"
+                left = round(left - take, 2)
+                if left <= 0.004:
+                    break
+            c["spend"] = 0.0
+            c["tag"] = c.get("tag") or "Refund"
+            if left > 0.004 and left == round(-c["amount"], 2):
+                orphaned += 1
+            else:
+                applied += 1
+    return {"applied": applied, "orphaned": orphaned}
 
 
 def pair(txns: list[dict[str, Any]], config: dict[str, Any]) -> int:
