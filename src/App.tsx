@@ -25,6 +25,8 @@ import { Toaster } from '@/components/ui/sonner'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 
+const IS_DEMO = import.meta.env.VITE_DEMO_MODE === '1'
+
 type ThemePref = 'system' | 'light' | 'dark'
 
 const NAV_TABS: [TabId, string][] = [
@@ -219,11 +221,13 @@ export default function App() {
   const loadData = useCallback(async (forceRefresh = false) => {
     try {
       setRefreshing(forceRefresh)
-      const res = await fetch(forceRefresh ? '/api/refresh' : '/api/finance', {
-        method: forceRefresh ? 'POST' : 'GET',
-        headers: forceRefresh ? { 'Content-Type': 'application/json' } : undefined,
-        body: forceRefresh ? '{}' : undefined,
-      })
+      const res = IS_DEMO
+        ? await fetch('./demo.json', { cache: 'no-store' })
+        : await fetch(forceRefresh ? '/api/refresh' : '/api/finance', {
+            method: forceRefresh ? 'POST' : 'GET',
+            headers: forceRefresh ? { 'Content-Type': 'application/json' } : undefined,
+            body: forceRefresh ? '{}' : undefined,
+          })
       if (!res.ok) throw new Error(await res.text())
       const payload = (await res.json()) as FinancePayload
       setMoneyFormat(payload.profile.currency, payload.profile.locale)
@@ -232,7 +236,9 @@ export default function App() {
       setError(null)
       const failed = payload.sources.filter((s) => s.error && s.error !== 'disabled')
       if (failed.length) toast.error(`${failed.map((s) => s.account || s.id).join(', ')}: ${failed[0].error}`)
-      else if (forceRefresh) toast.success(`Refreshed ${payload.transactions.length} transactions`)
+      else if (forceRefresh) {
+        toast.success(IS_DEMO ? 'Reset demo data' : `Refreshed ${payload.transactions.length} transactions`)
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
       setError(msg)
@@ -260,6 +266,7 @@ export default function App() {
   }, [navigate, year])
 
   const saveSettingsPatch = useCallback(async (patch: Partial<UserSettings>) => {
+    if (IS_DEMO) return
     await fetch('/api/settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

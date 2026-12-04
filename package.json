@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:demo": "VITE_DEMO_MODE=1 vite build --base ./ --outDir docs/demo --emptyOutDir && python3 examples/export_demo_json.py docs/demo/demo.json",
     "check": "python3 -m engine check"
   },
   "dependencies": {

@@ -271,74 +271,39 @@
       gap: var(--space-sm);
     }
 
-    .wb-tabs {
-      display: flex;
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      max-width: 100%;
-      scrollbar-width: none;
-      gap: var(--space-2xs);
-      padding: var(--space-2xs);
-      background-color: var(--color-surface);
-      border: var(--rule-hairline);
-      border-radius: var(--radius-md);
-    }
-
-    .wb-tabs::-webkit-scrollbar {
-      display: none;
-    }
-
-    .wb-tab {
+    .wb-live {
       display: inline-flex;
       align-items: center;
-      min-height: 36px;
-      line-height: 1;
-      padding: 0 var(--space-sm);
-      border: 0;
-      border-radius: var(--radius-sm);
-      background-color: transparent;
-      color: var(--color-muted);
+      gap: var(--space-xs);
+      color: var(--color-secondary);
       font-family: var(--font-body);
       font-size: var(--text-sm);
       font-weight: 500;
+    }
+
+    .wb-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 99px;
+      background-color: var(--color-accent);
+      flex-shrink: 0;
+    }
+
+    .wb-open {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--color-secondary);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      text-decoration: none;
       white-space: nowrap;
-      cursor: pointer;
-      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+      transition: color var(--dur-micro) var(--ease-out);
     }
 
-    @media (min-width: 36rem) {
-      .wb-tab {
-        padding: 0 var(--space-md);
-      }
-    }
-
-    @media (pointer: coarse) {
-      .wb-tab {
-        min-height: 44px;
-      }
-    }
-
-    .wb-tab:hover {
+    .wb-open:hover {
       color: var(--color-ink);
-    }
-
-    .wb-tab:active {
-      background-color: var(--color-surface-2);
-    }
-
-    .wb-tab[aria-selected="true"] {
-      background-color: var(--color-surface-2);
-      color: var(--color-ink);
-      font-weight: 600;
-      box-shadow: inset 0 -2px 0 var(--color-accent);
-    }
-
-    .wb-note {
-      margin: 0;
-      color: var(--color-muted);
-      font-family: var(--font-body);
-      font-size: var(--text-xs);
-      font-variant-numeric: tabular-nums;
+      text-decoration: underline;
     }
 
     .wb-figure {
@@ -354,19 +319,15 @@
       border-radius: var(--radius-md);
       overflow: hidden;
       background-color: var(--color-surface);
-      aspect-ratio: 1200 / 760;
+      height: clamp(600px, 84vh, 860px);
     }
 
-    .wb-frame img {
+    .wb-iframe {
       width: 100%;
       height: 100%;
-      object-fit: cover;
-      opacity: 1;
-      transition: opacity var(--dur-short) var(--ease-out);
-    }
-
-    .wb-frame img.is-swapping {
-      opacity: 0.25;
+      border: 0;
+      display: block;
+      background-color: var(--color-surface);
     }
 
     .wb-caption {
@@ -672,37 +633,30 @@
             <p class="lede">Drop bank CSVs and PDFs into a folder. Your AI agent wires up the importers and builds a local dashboard, with no bank logins and no cloud account.</p>
             <div class="actions">
               <a class="btn btn-primary" href="https://github.com/thisisvaze/lantern">View on GitHub</a>
-              <a class="btn btn-secondary" href="#setup">Try the demo</a>
+              <a class="btn btn-secondary" href="#setup">Set it up locally</a>
             </div>
           </div>
         </div>
 
-        <div class="workbench">
+        <div class="workbench" id="demo">
           <div class="wb-bar">
-            <div class="wb-tabs" role="tablist" aria-label="Lantern dashboard views">
-              <button class="wb-tab" type="button" role="tab" id="tab-spending" aria-selected="true" aria-controls="wb-panel" data-tab="spending">Spending</button>
-              <button class="wb-tab" type="button" role="tab" id="tab-save" aria-selected="false" aria-controls="wb-panel" data-tab="save">Save</button>
-              <button class="wb-tab" type="button" role="tab" id="tab-transactions" aria-selected="false" aria-controls="wb-panel" data-tab="transactions">Transactions</button>
-              <button class="wb-tab" type="button" role="tab" id="tab-plan" aria-selected="false" aria-controls="wb-panel" data-tab="plan">Plan</button>
-            </div>
-            <p class="wb-note">Synthetic demo data · 24 months</p>
+            <span class="wb-live">
+              <span class="wb-dot" aria-hidden="true"></span>
+              Interactive demo · 24 months synthetic data
+            </span>
+            <a class="wb-open" href="demo/" target="_blank" rel="noopener">Open full screen <span aria-hidden="true">↗</span></a>
           </div>
 
-          <figure class="wb-figure" id="wb-panel" role="tabpanel" aria-labelledby="tab-spending">
+          <figure class="wb-figure">
             <div class="wb-frame">
-              <picture id="wb-pic">
-                <source id="wb-src-dark" media="(prefers-color-scheme: dark)" srcset="images/demo-spending-dark.webp">
-                <img
-                  id="wb-img"
-                  src="images/demo-spending-light.webp"
-                  width="1200"
-                  height="760"
-                  fetchpriority="high"
-                  alt="Lantern Spending tab showing yearly total, monthly spend bar chart, category list, and top merchants."
-                >
-              </picture>
+              <iframe
+                class="wb-iframe"
+                src="demo/"
+                title="Lantern interactive spending dashboard running on synthetic demo data"
+                loading="eager"
+              ></iframe>
             </div>
-            <figcaption class="wb-caption" id="wb-caption">Yearly total against last year, monthly bars, categories as a list or by-month grid, and top merchants — click any category, month, or merchant to inspect and edit transactions inline.</figcaption>
+            <figcaption class="wb-caption">Live app running in your browser on made-up statements — click any bar, category, or merchant to inspect and edit transactions inline, split a charge, or switch to Save, Transactions, Plan, and Settings.</figcaption>
           </figure>
         </div>
       </section>
@@ -788,88 +742,6 @@
   </div>
 
   <script>
-    const VIEWS = {
-      spending: {
-        light: "images/demo-spending-light.webp",
-        dark: "images/demo-spending-dark.webp",
-        alt: "Lantern Spending tab showing yearly total, monthly spend bar chart, category list, and top merchants.",
-        caption: "Yearly total against last year, monthly bars, categories as a list or by-month grid, and top merchants — click any category, month, or merchant to inspect and edit transactions inline."
-      },
-      save: {
-        light: "images/demo-save-light.webp",
-        dark: "images/demo-save-dark.webp",
-        alt: "Lantern Save tab split into One-time fixes, Ongoing habits, and Spend less sliders.",
-        caption: "One-time fixes for bank fees, price jumps, and subscriptions, separated from ongoing habits like card routing and gift cards, plus spend-less sliders."
-      },
-      transactions: {
-        light: "images/demo-transactions-light.webp",
-        dark: "images/demo-transactions-dark.webp",
-        alt: "Lantern Transactions tab with search, category picker, optional Business expense tags, and 50% shared expense split.",
-        caption: "Search every charge, fix a category once so it sticks across rebuilds, set your share on split expenses, and tag business or work expenses for CSV export."
-      },
-      plan: {
-        light: "images/demo-plan-light.webp",
-        dark: "images/demo-plan-dark.webp",
-        alt: "Lantern Plan tab comparing monthly income against rent, card target, tax set-aside, and key dates.",
-        caption: "Monthly income against rent, card budget, and tax set-aside, alongside your own key dates and account notes."
-      }
-    };
-
-    const tabs = Array.from(document.querySelectorAll(".wb-tab"));
-    const img = document.getElementById("wb-img");
-    const srcDark = document.getElementById("wb-src-dark");
-    const caption = document.getElementById("wb-caption");
-    const panel = document.getElementById("wb-panel");
-    const darkMq = window.matchMedia("(prefers-color-scheme: dark)");
-    let swapTimer = null;
-
-    function selectTab(key, focusTab) {
-      const view = VIEWS[key];
-      if (!view) return;
-      for (const tab of tabs) {
-        const active = tab.dataset.tab === key;
-        tab.setAttribute("aria-selected", active ? "true" : "false");
-        tab.tabIndex = active ? 0 : -1;
-        if (active && focusTab) tab.focus({ preventScroll: true });
-      }
-      panel.setAttribute("aria-labelledby", "tab-" + key);
-      caption.textContent = view.caption;
-      if (img.getAttribute("src") === view.light) return;
-      clearTimeout(swapTimer);
-      img.classList.add("is-swapping");
-      const activeUrl = darkMq.matches ? view.dark : view.light;
-      const apply = () => {
-        srcDark.setAttribute("srcset", view.dark);
-        img.src = view.light;
-        img.alt = view.alt;
-        img.classList.remove("is-swapping");
-      };
-      const next = new Image();
-      next.onload = apply;
-      next.src = activeUrl;
-      swapTimer = setTimeout(apply, 140);
-    }
-
-    for (const tab of tabs) {
-      tab.addEventListener("click", () => selectTab(tab.dataset.tab, false));
-      tab.addEventListener("keydown", (e) => {
-        const i = tabs.indexOf(tab);
-        if (e.key === "ArrowRight") {
-          e.preventDefault();
-          selectTab(tabs[(i + 1) % tabs.length].dataset.tab, true);
-        } else if (e.key === "ArrowLeft") {
-          e.preventDefault();
-          selectTab(tabs[(i - 1 + tabs.length) % tabs.length].dataset.tab, true);
-        } else if (e.key === "Home") {
-          e.preventDefault();
-          selectTab(tabs[0].dataset.tab, true);
-        } else if (e.key === "End") {
-          e.preventDefault();
-          selectTab(tabs[tabs.length - 1].dataset.tab, true);
-        }
-      });
-    }
-
     for (const btn of document.querySelectorAll(".copy-btn")) {
       let timer = null;
       btn.addEventListener("click", async () => {

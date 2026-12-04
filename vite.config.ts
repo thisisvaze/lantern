@@ -12,7 +12,11 @@ const local: { host?: string; port?: number } = fs.existsSync(localPath)
   : {}
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), financeApiPlugin()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    ...(process.env.VITE_DEMO_MODE === '1' ? [] : [financeApiPlugin()]),
+  ],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

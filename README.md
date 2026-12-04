@@ -5,10 +5,14 @@
 A local spending dashboard you set up by handing your bank statements to an AI agent. It reads the CSVs and PDFs your bank already gives you, so there's no bank login to share and no cloud account. Your statements and numbers stay on your machine.
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-spending-dark.webp">
-    <img src="docs/images/demo-spending-light.webp" width="960" alt="Lantern Spending tab showing yearly total, monthly spend bar chart, category breakdown, and top merchants">
-  </picture>
+  <a href="https://thisisvaze.github.io/lantern/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-spending-dark.webp">
+      <img src="docs/images/demo-spending-light.webp" width="960" alt="Lantern Spending tab showing yearly total, monthly spend bar chart, category breakdown, and top merchants">
+    </picture>
+  </a>
+  <br>
+  <a href="https://thisisvaze.github.io/lantern/"><strong>Try the live interactive demo →</strong></a>
 </p>
 
 ## What it shows
