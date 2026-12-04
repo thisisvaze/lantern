@@ -203,6 +203,24 @@ export function financeApiPlugin(): Plugin {
                   else if (mOv[tx.merchant]) tx.category = mOv[tx.merchant]
                 }
               }
+              if (patch.business && typeof patch.business === 'object' && !Array.isArray(patch.business)) {
+                const cur = (cache.business || {}) as Record<string, unknown>
+                const next = { ...cur, ...patch.business }
+                const lbl =
+                  typeof next.label === 'string' && next.label.trim() ? next.label.trim() : 'Business'
+                const tLbl =
+                  typeof next.salesTaxLabel === 'string' && next.salesTaxLabel.trim()
+                    ? next.salesTaxLabel.trim()
+                    : null
+                const tRate = Math.max(0, Number(next.salesTaxRate) || 0)
+                cache.business = {
+                  enabled: Boolean(next.enabled),
+                  label: lbl,
+                  title: next.title ?? null,
+                  salesTaxLabel: tLbl,
+                  salesTaxRate: tRate,
+                }
+              }
               if (patch.bizOverrides) {
                 const bOv = (cache.settings.bizOverrides || {}) as Record<string, boolean>
                 for (const tx of cache.transactions || []) {

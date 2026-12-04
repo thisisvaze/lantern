@@ -29,12 +29,12 @@ Everything below lives in the data folder. Only `lantern.config.json` is require
   "logos": true,                          // false: no merchant logos, no requests to Google's favicon service
 
   "business": {
-    "enabled": false,                     // shows business tagging, totals and CSV export in Transactions
-    "label": "Business",                  // e.g. "T2125" (Canada), "Schedule C" (US)
-    "title": null,                        // longer name for the business; defaults to label
-    "salesTaxLabel": null,                // e.g. "HST", "GST", "VAT"; null hides sales tax
+    "enabled": false,                     // off by default; turns on expense tagging, filter tab and CSV export
+    "label": "Business",                  // customizable per profile: "Business", "Sole Prop", "Work", "Reimbursable", etc.
+    "title": null,                        // longer name (optional); defaults to label
+    "salesTaxLabel": null,                // e.g. "HST ITC", "GST", "VAT"; null hides sales tax
     "salesTaxRate": 0,                    // e.g. 0.13; tax you can claim back = amount * r / (1 + r)
-    "autoTagMerchants": [],               // merchants that are always business expenses
+    "autoTagMerchants": [],               // merchants that are always tagged
     "autoTagItems": []                    // words in matched receipt items (e.g. "MacBook")
   },
 

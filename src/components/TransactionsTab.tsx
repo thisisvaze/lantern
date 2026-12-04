@@ -387,7 +387,7 @@ export function TransactionsTab({
             <TableHead>Merchant</TableHead>
             <TableHead className="w-[148px]">Account</TableHead>
             <TableHead className="w-[178px]">Category</TableHead>
-            {business.enabled && <TableHead className="w-[68px]">Tax</TableHead>}
+            {business.enabled && <TableHead className="w-[88px]">Tag</TableHead>}
             <TableHead className="w-[102px] text-right">
               <Button
                 variant="ghost"

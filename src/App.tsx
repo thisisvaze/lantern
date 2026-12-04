@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Monitor, Moon, RefreshCw, Settings, Sun } from 'lucide-react'
 import { toast } from 'sonner'
 import type {
+  BusinessConfig,
   FinancePayload,
   LeakStatus,
   PlanSettings,
@@ -468,6 +469,37 @@ export default function App() {
     [data, saveSettingsPatch],
   )
 
+  const handleUpdateBusiness = useCallback(
+    (patch: Partial<BusinessConfig>) => {
+      if (!data) return
+      const merged: BusinessConfig = {
+        ...data.business,
+        ...patch,
+      }
+      const normalized: BusinessConfig = {
+        enabled: Boolean(merged.enabled),
+        label: merged.label.trim() || 'Business',
+        title: merged.title ?? null,
+        salesTaxLabel: merged.salesTaxLabel?.trim() ? merged.salesTaxLabel.trim() : null,
+        salesTaxRate: Math.max(0, Number(merged.salesTaxRate) || 0),
+      }
+      setData({
+        ...data,
+        business: normalized,
+        settings: { ...data.settings, business: normalized },
+      })
+      saveSettingsPatch({ business: normalized })
+      if (patch.enabled !== undefined) {
+        toast(
+          normalized.enabled
+            ? `Expense tagging enabled (${normalized.label})`
+            : 'Expense tagging hidden',
+        )
+      }
+    },
+    [data, saveSettingsPatch],
+  )
+
   const handleSetShare = useCallback(
     (txId: string, share: number | null) => {
       if (!data) return
@@ -688,7 +720,12 @@ export default function App() {
         )}
 
         {data && tab === 'data' && (
-          <DataTab data={data} refreshing={refreshing} onRefresh={() => loadData(true)} />
+          <DataTab
+            data={data}
+            refreshing={refreshing}
+            onRefresh={() => loadData(true)}
+            onUpdateBusiness={handleUpdateBusiness}
+          />
         )}
 
         {data && tab !== 'data' && (

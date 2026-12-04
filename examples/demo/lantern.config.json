@@ -33,7 +33,7 @@
   ],
   "business": {
     "enabled": true,
-    "label": "Schedule C",
+    "label": "Business",
     "salesTaxLabel": null,
     "salesTaxRate": 0,
     "autoTagMerchants": ["Adobe"]

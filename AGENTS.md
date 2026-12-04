@@ -34,7 +34,7 @@ Full reference: [docs/config.md](docs/config.md).
 
 ## Setting someone up
 
-1. **Ask** in one go: which banks and cards they use, which months they want (12+ is good), their home currency and country, whether they're self-employed (turns on business-expense tagging), and where the data folder should go. Don't ask what you can see in the files.
+1. **Ask** in one go: which banks and cards they use, which months they want (12+ is good), their home currency and country, whether they want an expense tag (e.g. **Business**, **Sole Prop**, **Work**, **Reimbursable** — off by default for personal-only setups), and where the data folder should go. Don't ask what you can see in the files.
 
 2. **Create the folder**: `python3 -m engine init --data ~/Lantern --currency CAD --locale en-CA --country CA`. If it isn't `~/Lantern`, write `{"dataDir": "<path>"}` to `lantern.local.json` in the repo root.
 

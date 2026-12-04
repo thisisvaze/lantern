@@ -118,6 +118,7 @@ export interface UserSettings {
   txCategories: Record<string, string>
   bizOverrides?: Record<string, boolean>
   txShares?: Record<string, number>
+  business?: Partial<BusinessConfig>
   leakStatus: Record<string, LeakStatus>
   lifestyleTrim: Record<string, number>
   plan: PlanSettings
@@ -135,9 +136,9 @@ export interface Profile {
 
 export interface BusinessConfig {
   enabled: boolean
-  /** Short label for business expenses, e.g. "Business", "T2125", "Schedule C". */
+  /** Short label for tagged expenses, e.g. "Business", "Sole Prop", "Work", "Reimbursable". */
   label: string
-  /** Longer name (defaults to label), e.g. "Sole prop · T2125". */
+  /** Longer name (defaults to label), e.g. "Sole Prop · Business expenses". */
   title?: string | null
   /** Sales tax you can claim back on business expenses, e.g. "HST", "GST", "VAT". Null hides it. */
   salesTaxLabel: string | null

@@ -181,7 +181,26 @@ def build_payload(data_dir: Path, today: date | None = None) -> dict[str, Any]:
         today,
     )
 
-    business = config.get("business") or {}
+    biz_ov = settings.get("business")
+    business = dict(config.get("business") or {})
+    if isinstance(biz_ov, dict):
+        business.update(biz_ov)
+    raw_label = business.get("label")
+    biz_label = (
+        raw_label.strip()
+        if isinstance(raw_label, str) and raw_label.strip()
+        else "Business"
+    )
+    raw_tax_label = business.get("salesTaxLabel")
+    tax_label = (
+        raw_tax_label.strip()
+        if isinstance(raw_tax_label, str) and raw_tax_label.strip()
+        else None
+    )
+    try:
+        tax_rate = max(0.0, float(business.get("salesTaxRate") or 0))
+    except (TypeError, ValueError):
+        tax_rate = 0.0
     payload = {
         "generatedAt": datetime.now().isoformat(timespec="seconds"),
         "today": today.isoformat(),
@@ -195,10 +214,10 @@ def build_payload(data_dir: Path, today: date | None = None) -> dict[str, Any]:
         },
         "business": {
             "enabled": bool(business.get("enabled")),
-            "label": business.get("label") or "Business",
+            "label": biz_label,
             "title": business.get("title"),
-            "salesTaxLabel": business.get("salesTaxLabel"),
-            "salesTaxRate": float(business.get("salesTaxRate") or 0),
+            "salesTaxLabel": tax_label,
+            "salesTaxRate": tax_rate,
         },
         "years": years,
         "categories": categories,

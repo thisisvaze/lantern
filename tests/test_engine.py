@@ -280,6 +280,36 @@ class ChecklistCadence(unittest.TestCase):
         )
 
 
+class BusinessSettings(unittest.TestCase):
+    def test_off_by_default_and_overridable_in_settings(self):
+        d = make_data(
+            csv_source(),
+            {"s/a.csv": "date,description,amount\n2026-05-01,ADOBE,50.00\n"},
+        )
+        p = build_payload(d, today=date(2026, 6, 1))
+        self.assertFalse(p["business"]["enabled"])
+        self.assertEqual(p["business"]["label"], "Business")
+
+        (d / ".lantern").mkdir(exist_ok=True)
+        (d / ".lantern" / "settings.json").write_text(
+            json.dumps(
+                {
+                    "business": {
+                        "enabled": True,
+                        "label": "Sole Prop",
+                        "salesTaxLabel": "HST ITC",
+                        "salesTaxRate": 0.13,
+                    }
+                }
+            )
+        )
+        p2 = build_payload(d, today=date(2026, 6, 1))
+        self.assertTrue(p2["business"]["enabled"])
+        self.assertEqual(p2["business"]["label"], "Sole Prop")
+        self.assertEqual(p2["business"]["salesTaxLabel"], "HST ITC")
+        self.assertEqual(p2["business"]["salesTaxRate"], 0.13)
+
+
 class Demo(unittest.TestCase):
     def test_demo_is_clean(self):
         report, ok = check(REPO / "examples" / "demo")
