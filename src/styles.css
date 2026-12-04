@@ -328,16 +328,6 @@
   gap: 8px;
   align-items: end;
   height: 172px;
-  position: relative;
-}
-
-.target-overlay {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 21px;
-  bottom: 22px;
-  pointer-events: none;
 }
 
 .chart-col {
@@ -351,8 +341,6 @@
   background: transparent;
   border: none;
   padding: 0;
-  position: relative;
-  z-index: 1;
 }
 
 .chart-amt {
@@ -398,16 +386,6 @@
   background: var(--bar-active);
 }
 
-.chart-col.over .chart-bar {
-  background: var(--amber);
-  opacity: 0.8;
-}
-
-.chart-col.over:hover .chart-bar,
-.chart-col.over.selected .chart-bar {
-  opacity: 1;
-}
-
 .chart-label {
   font-size: 11px;
   font-weight: 600;
@@ -417,25 +395,6 @@
 .chart-col.selected .chart-label {
   color: var(--ink);
   font-weight: 760;
-}
-
-.target-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  border-top: 1.5px dashed var(--border);
-  pointer-events: none;
-}
-
-.target-tag {
-  position: absolute;
-  right: 0;
-  top: -17px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--muted);
-  background: var(--card);
-  padding-left: 5px;
 }
 
 /* Spending: category rows. The row picks the category; the amount opens its transactions. */
@@ -642,16 +601,6 @@ button.mx-cell:focus-visible {
   padding: 20px 22px;
 }
 
-.hero-top {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.hero-side {
-  flex-shrink: 0;
-}
-
 .hero-label {
   font-size: 12.5px;
   font-weight: 600;
@@ -724,11 +673,6 @@ button.mx-cell:focus-visible {
   padding: 1px;
   display: block;
   flex-shrink: 0;
-}
-
-@media (max-width: 560px) {
-  .hero-top { flex-direction: column; }
-  .hero-side { flex-direction: row-reverse; align-items: center; }
 }
 
 @media (max-width: 840px) {

@@ -12,7 +12,6 @@ export type SpendingView = 'list' | 'table'
 
 /** What Spending shows; App keeps it in the URL. */
 export interface SpendingState {
-  exTravel: boolean
   /** Filters the bars and merchants; the number on top stays whole. */
   category?: string
   month?: string
@@ -71,7 +70,7 @@ function onActivateKey(fn: () => void) {
 }
 
 export function SpendingTab({ data, year, txns, state, onChange, onSelectYear, onJumpTx }: Props) {
-  const { exTravel, view } = state
+  const { view } = state
   const activeCategory =
     state.category && data.categories.includes(state.category) ? state.category : null
 
@@ -81,19 +80,14 @@ export function SpendingTab({ data, year, txns, state, onChange, onSelectYear, o
   }, [state.month, txns])
 
   const update = (patch: Partial<SpendingState>) =>
-    onChange({ exTravel, category: activeCategory || undefined, month: activeMonth || undefined, view, ...patch })
+    onChange({ category: activeCategory || undefined, month: activeMonth || undefined, view, ...patch })
   const pickCategory = (c: string | null) => update({ category: c || undefined })
   const selectMonth = (m: string | null) => update({ month: m || undefined })
 
-  const { scoped, allScoped } = useMemo(() => {
-    const match = (t: Transaction) => !exTravel || t.category !== 'Travel'
-    return { scoped: txns.filter(match), allScoped: data.transactions.filter(match) }
-  }, [txns, data.transactions, exTravel])
-
   // The list stays whole (it is the picker); the bars and merchants follow the pick.
   const monthTxns = useMemo(
-    () => (activeMonth ? scoped.filter((t) => t.month === activeMonth) : scoped),
-    [scoped, activeMonth],
+    () => (activeMonth ? txns.filter((t) => t.month === activeMonth) : txns),
+    [txns, activeMonth],
   )
 
   const range = useMemo(() => {
@@ -126,12 +120,22 @@ export function SpendingTab({ data, year, txns, state, onChange, onSelectYear, o
   }, [data.transactions, year])
 
   // Per full month: the month still in progress is left out
-  const avgMonthly = useMemo(() => {
+  const averages = useMemo(() => {
     const active = new Set(txns.map((t) => t.month))
     const current = data.today.slice(0, 7)
     const fullMonths = Math.max(1, Array.from(active).filter((m) => m !== current).length || active.size)
-    return scoped.reduce((s, t) => s + t.amount, 0) / fullMonths
-  }, [txns, scoped, data.today])
+    let total = 0
+    let travel = 0
+    for (const t of txns) {
+      total += t.amount
+      if (t.category === 'Travel') travel += t.amount
+    }
+    return {
+      all: total / fullMonths,
+      // Shown only when travel would change it
+      withoutTravel: Math.abs(travel) >= 0.5 ? (total - travel) / fullMonths : null,
+    }
+  }, [txns, data.today])
 
   if (!range.first || (year !== 'all' && !span)) {
     return (
@@ -144,23 +148,17 @@ export function SpendingTab({ data, year, txns, state, onChange, onSelectYear, o
   return (
     <>
       <Hero
-        txns={allScoped}
+        txns={data.transactions}
         span={span}
         first={range.first}
-        exTravel={exTravel}
-        avgMonthly={avgMonthly}
-        target={exTravel ? 0 : data.settings.monthlySpendTarget}
-        // Ex-travel is about everything, so it drops a picked category
-        onChangeExTravel={(ex) => update(ex ? { exTravel: true, category: undefined } : { exTravel: false })}
+        averages={averages}
+        target={data.settings.monthlySpendTarget}
       />
       <MonthlyBars
         year={year}
         txns={txns}
-        scoped={scoped}
-        excludeTravel={exTravel}
         activeCategory={activeCategory}
         activeMonth={activeMonth}
-        target={data.settings.monthlySpendTarget}
         onPickCategory={pickCategory}
         onSelectMonth={selectMonth}
         onJumpTx={onJumpTx}
@@ -171,7 +169,6 @@ export function SpendingTab({ data, year, txns, state, onChange, onSelectYear, o
         <Breakdown
           year={year}
           txns={txns}
-          scoped={scoped}
           monthTxns={monthTxns}
           activeCategory={activeCategory}
           activeMonth={activeMonth}
@@ -197,18 +194,14 @@ function Hero({
   txns,
   span,
   first,
-  exTravel,
-  avgMonthly,
+  averages,
   target,
-  onChangeExTravel,
 }: {
   txns: Transaction[]
   span: Span | null
   first: string
-  exTravel: boolean
-  avgMonthly: number
+  averages: { all: number; withoutTravel: number | null }
   target: number
-  onChangeExTravel: (exTravel: boolean) => void
 }) {
   const { value, before } = useMemo(() => {
     if (!span) return { value: txns.reduce((s, t) => s + t.amount, 0), before: null }
@@ -226,70 +219,54 @@ function Hero({
   return (
     <Card>
       <div className="hero">
-        <div className="hero-top">
-          <div className="min-w-0">
-            <div className="hero-label">
-              {span ? `Spent in ${span.cur}` : `Spent since ${monthYearLabel(first.slice(0, 7))}`}
-            </div>
-            <div className="hero-value num">{fmtMoney(value)}</div>
-            <div className="hero-sub num">
-              {fmtMoney(avgMonthly)}/mo
-              {span && delta !== null && before !== null && (
-                <>
-                  {' · '}
-                  <span className={delta < -0.5 ? 'green' : undefined}>
-                    {Math.abs(delta) < 0.5 ? (
-                      'Same as'
-                    ) : (
-                      <>
-                        {delta > 0 ? <ArrowUp size={13} /> : <ArrowDown size={13} />}
-                        {fmtMoney(Math.abs(delta))}
-                        {before >= 0.5 && ` (${Math.abs((delta / before) * 100).toFixed(0)}%)`}
-                        {delta > 0 ? ' more than' : ' less than'}
-                      </>
-                    )}{' '}
-                    {span.partial ? `by ${dayIndexLabel(span.cutoffDay)}, ${span.prev}` : `in ${span.prev}`}
-                  </span>
-                </>
-              )}
-              {target > 0 && ` · target ${fmtMoney(target)}/mo`}
-            </div>
-          </div>
-          <div className="hero-side">
-            <Tabs value={exTravel ? 'ex' : 'all'} onValueChange={(v) => onChangeExTravel(v === 'ex')}>
-              <TabsList>
-                <TabsTrigger value="all">All</TabsTrigger>
-                <TabsTrigger value="ex">Ex-travel</TabsTrigger>
-              </TabsList>
-            </Tabs>
-          </div>
+        <div className="hero-label">
+          {span ? `Spent in ${span.cur}` : `Spent since ${monthYearLabel(first.slice(0, 7))}`}
+        </div>
+        <div className="hero-value num">{fmtMoney(value)}</div>
+        <div className="hero-sub num">
+          {fmtMoney(averages.all)}/mo
+          {averages.withoutTravel !== null && ` · ${fmtMoney(averages.withoutTravel)}/mo without travel`}
+          {/* The target is for spending without travel */}
+          {target > 0 && `, target ${fmtMoney(target)}`}
+          {span && delta !== null && before !== null && (
+            <>
+              {' · '}
+              <span className={delta < -0.5 ? 'green' : undefined}>
+                {Math.abs(delta) < 0.5 ? (
+                  'Same as'
+                ) : (
+                  <>
+                    {delta > 0 ? <ArrowUp size={13} /> : <ArrowDown size={13} />}
+                    {fmtMoney(Math.abs(delta))}
+                    {before >= 0.5 && ` (${Math.abs((delta / before) * 100).toFixed(0)}%)`}
+                    {delta > 0 ? ' more than' : ' less than'}
+                  </>
+                )}{' '}
+                {span.partial ? `by ${dayIndexLabel(span.cutoffDay)}, ${span.prev}` : `in ${span.prev}`}
+              </span>
+            </>
+          )}
         </div>
       </div>
     </Card>
   )
 }
 
-/* ---------- One chart: each month, in the scope above, narrowed to the picked category. ---------- */
+/* ---------- One chart: each month, narrowed to the picked category. ---------- */
 
 function MonthlyBars({
   year,
   txns,
-  scoped,
-  excludeTravel,
   activeCategory,
   activeMonth,
-  target,
   onPickCategory,
   onSelectMonth,
   onJumpTx,
 }: {
   year: YearFilter
   txns: Transaction[]
-  scoped: Transaction[]
-  excludeTravel: boolean
   activeCategory: string | null
   activeMonth: string | null
-  target: number
   onPickCategory: (category: string | null) => void
   onSelectMonth: (month: string | null) => void
   onJumpTx: (filter: TxFilterJump) => void
@@ -299,7 +276,7 @@ function MonthlyBars({
 
   const series = useMemo(() => {
     const byMonth = new Map<string, number>()
-    for (const t of scoped) {
+    for (const t of txns) {
       if (activeCategory && t.category !== activeCategory) continue
       byMonth.set(t.month, (byMonth.get(t.month) || 0) + t.amount)
     }
@@ -311,16 +288,9 @@ function MonthlyBars({
       const net = byMonth.get(ym) || 0
       return { ym, label: monthLabel(ym), net, total: Math.max(0, net) }
     })
-  }, [txns, scoped, year, activeCategory])
+  }, [txns, year, activeCategory])
 
-  const maxBar = useMemo(() => {
-    const peak = Math.max(...series.map((b) => b.total), 1)
-    if (activeCategory) return peak
-    const scale = excludeTravel ? target : target + 600
-    return Math.max(scale * 1.15, peak, 100)
-  }, [series, excludeTravel, activeCategory, target])
-
-  const targetLineVal = excludeTravel && !activeCategory ? target : 0
+  const maxBar = Math.max(...series.map((b) => b.total), 1)
 
   const chartTint = useMemo(() => {
     if (!activeCategory) return undefined
@@ -375,23 +345,14 @@ function MonthlyBars({
 
       <CardContent className="pt-4 pb-3">
         <div className="chart-bars" style={chartTint} onMouseLeave={() => setHover(null)}>
-          {targetLineVal > 0 && (
-            <div className="target-overlay">
-              <div className="target-line" style={{ bottom: `${Math.min(100, (targetLineVal / maxBar) * 100)}%` }}>
-                <span className="target-tag num">{fmtMoney(targetLineVal)} target</span>
-              </div>
-            </div>
-          )}
-
           {series.map((b) => {
             const pct = Math.max(0, Math.min(100, (b.total / maxBar) * 100))
             const isSelected = activeMonth === b.ym
-            const isOver = targetLineVal > 0 && b.total > targetLineVal
             const read = () => setHover({ ym: b.ym, net: b.net })
             return (
               <button
                 key={b.ym}
-                className={`chart-col ${isSelected ? 'selected' : ''} ${isOver ? 'over' : ''}`}
+                className={`chart-col ${isSelected ? 'selected' : ''}`}
                 onClick={() => onSelectMonth(isSelected ? null : b.ym)}
                 onMouseEnter={read}
                 onFocus={read}
@@ -418,7 +379,6 @@ function MonthlyBars({
 function Breakdown({
   year,
   txns,
-  scoped,
   monthTxns,
   activeCategory,
   activeMonth,
@@ -430,7 +390,6 @@ function Breakdown({
 }: {
   year: YearFilter
   txns: Transaction[]
-  scoped: Transaction[]
   monthTxns: Transaction[]
   activeCategory: string | null
   activeMonth: string | null
@@ -484,7 +443,6 @@ function Breakdown({
         <MonthGrid
           year={year}
           txns={txns}
-          scoped={scoped}
           activeCategory={activeCategory}
           activeMonth={activeMonth}
           hoverCell={hoverCell}
@@ -581,7 +539,6 @@ interface GridRow {
 function MonthGrid({
   year,
   txns,
-  scoped,
   activeCategory,
   activeMonth,
   hoverCell,
@@ -592,7 +549,6 @@ function MonthGrid({
 }: {
   year: YearFilter
   txns: Transaction[]
-  scoped: Transaction[]
   activeCategory: string | null
   activeMonth: string | null
   hoverCell: Readout | null
@@ -618,7 +574,7 @@ function MonthGrid({
   const grid = useMemo(() => {
     const col = new Map(cols.map((c, i) => [c.key, i]))
     const map = new Map<string, GridRow>()
-    for (const t of scoped) {
+    for (const t of txns) {
       const i = col.get(byYear ? String(t.year) : t.month)
       if (i === undefined) continue
       let row = map.get(t.category)
@@ -639,7 +595,7 @@ function MonthGrid({
       peak: Math.max(1, ...rows.flatMap((r) => r.cells)),
       total: colTotals.reduce((s, v) => s + v, 0),
     }
-  }, [scoped, cols, byYear])
+  }, [txns, cols, byYear])
 
   // Months open their transactions; years switch the whole page to that year.
   const openCell = (category: string | null, c: Col) => {

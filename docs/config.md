@@ -55,7 +55,7 @@ Everything below lives in the data folder. Only `lantern.config.json` is require
 
   "spending": {
     "monthlyRent": 0,                     // rent paid outside the cards, shown next to spending
-    "monthlySpendTarget": 0,              // the target line on the Spending chart
+    "monthlySpendTarget": 0,              // compared with your monthly spending without travel, under the Spending total
     "lifestyleTrim": { "Food Delivery": 50, "Convenience": 50, "Cafes & Treats": 30 }
   },
 
