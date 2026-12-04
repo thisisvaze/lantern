@@ -29,9 +29,9 @@ Everything below lives in the data folder. Only `lantern.config.json` is require
   "logos": true,                          // false: no merchant logos, no requests to Google's favicon service
 
   "business": {
-    "enabled": false,                     // shows business tagging and the business card on Plan
+    "enabled": false,                     // shows business tagging, totals and CSV export in Transactions
     "label": "Business",                  // e.g. "T2125" (Canada), "Schedule C" (US)
-    "title": null,                        // heading on the Plan tab; defaults to label
+    "title": null,                        // longer name for the business; defaults to label
     "salesTaxLabel": null,                // e.g. "HST", "GST", "VAT"; null hides sales tax
     "salesTaxRate": 0,                    // e.g. 0.13; tax you can claim back = amount * r / (1 + r)
     "autoTagMerchants": [],               // merchants that are always business expenses
@@ -55,7 +55,7 @@ Everything below lives in the data folder. Only `lantern.config.json` is require
 
   "spending": {
     "monthlyRent": 0,                     // rent paid outside the cards, shown next to spending
-    "monthlySpendTarget": 0,              // the target line on the Overview chart
+    "monthlySpendTarget": 0,              // the target line on the Spending chart
     "lifestyleTrim": { "Food Delivery": 50, "Convenience": 50, "Cafes & Treats": 30 }
   },
 
