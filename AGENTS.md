@@ -56,13 +56,25 @@ Full reference: [docs/config.md](docs/config.md).
 
 7. **Categories**: `check` lists the biggest uncategorized merchants. Add keywords for chains to `rules.json` (`categories`, and `normalize` to merge spellings), and one-offs to `merchant-categories.json` as `{"Merchant": {"category": "Dining", "what": "ramen bar", "source": "web", "confidence": "high"}}`. Categories must be one of the names in `engine/rules_default.json` `categoryOrder` (or ones the person adds in `rules.json`). Look up only businesses, never people, and say which ones you guessed.
 
-8. **Profile and plan**: fill `profile`, `spending` (rent paid outside the cards, a monthly target), `plan` (income lines with currency, `fxRates`, rent, card budget, tax set-aside) and `business` if self-employed. Leave `keyDates`, `notes` and checklist `items` empty unless the person gives you real ones; don't invent advice. When the person asks for spending/rewards suggestions (discounted gift cards, card routing, cashback portals, loyalty points), add data-driven `type: "spend"` items to `checklist.items` (they render under **Spend smarter** on the Save tab; see [docs/config.md](docs/config.md)).
+8. **Profile and plan**: fill `profile`, `spending` (rent paid outside the cards, a monthly target), `plan` (income lines with currency, `fxRates`, rent, card budget, tax set-aside) and `business` if self-employed. Leave `keyDates`, `notes` and checklist `items` empty unless the person gives you real ones; don't invent advice. When the person asks for savings, cashback, or credit card suggestions, see [Credit card & rewards suggestions](#credit-card--rewards-suggestions) below.
 
 9. **Run it**: `./start.sh` (or `npm run dev`) and open http://127.0.0.1:5190. Tell the person what's loaded (accounts, months, statements reconciled) and anything you couldn't do.
 
 ## Refreshing
 
 Download the new months into the same folders, then `python3 -m engine check` (the dashboard's Refresh button runs the same build). New files are picked up by the existing globs; only add a source for a new account.
+
+## Credit card & rewards suggestions
+
+Only run this when the person asks (never pitch cards unprompted):
+
+1. Check their top spend categories, top merchants, and foreign-currency spend in `<data>/.lantern/cache.json` (last 12 months or latest full year, personal spend by default), alongside `profile.country` and the cards already in `sources`.
+2. Search current credit cards available in `profile.country` and compare earn rates, foreign-transaction fees, and annual fees against what their current cards earn.
+3. Calculate **net annual savings** (extra rewards or FX savings minus any annual fee). Keep one-time signup bonuses separate from ongoing yearly value so numbers stay honest.
+4. Add data-driven items to `checklist.items` in `lantern.config.json` (see [docs/config.md](docs/config.md)):
+   - Use `type: "spend"` with `currentRate` and `targetRate` for category/merchant card routing, discounted gift cards, cashback portals, or loyalty programs (these appear under **Spend smarter** on the Save tab).
+   - Use `type: "static"` when a new card's net savings combine multiple categories or subtract an annual fee. State the annual fee and rate assumptions plainly in `detail`.
+5. Rebuild with `python3 -m engine check` so the Save tab updates.
 
 ## Add-ons
 
