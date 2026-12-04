@@ -3,16 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0d110f">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f8faf8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0d110f" media="(prefers-color-scheme: dark)">
   <title>Lantern · Local spending dashboard, set up by your AI agent</title>
   <meta name="description" content="A local spending dashboard you set up by handing bank CSVs and PDFs to an AI agent. No bank logins, no cloud account. Your statements stay on your machine.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Lantern · Local spending dashboard">
   <meta property="og:description" content="Drop bank CSVs and PDFs in a folder. Your AI agent builds the dashboard locally, with no bank logins and no cloud account.">
   <meta property="og:url" content="https://thisisvaze.github.io/lantern/">
-  <meta property="og:image" content="https://thisisvaze.github.io/lantern/images/demo-spending.webp">
-  <meta property="og:image:alt" content="Lantern spending dashboard showing monthly bars, category breakdown, and top merchants in dark mode.">
+  <meta property="og:image" content="https://thisisvaze.github.io/lantern/images/social-preview.jpg">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="Lantern spending dashboard showing yearly spend, monthly bars, categories, and top merchants.">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Lantern · Local spending dashboard">
+  <meta name="twitter:description" content="Drop bank CSVs and PDFs in a folder. Your AI agent builds the dashboard locally, with no bank logins and no cloud account.">
+  <meta name="twitter:image" content="https://thisisvaze.github.io/lantern/images/social-preview.jpg">
   <link rel="canonical" href="https://thisisvaze.github.io/lantern/">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -683,16 +690,19 @@
 
           <figure class="wb-figure" id="wb-panel" role="tabpanel" aria-labelledby="tab-spending">
             <div class="wb-frame">
-              <img
-                id="wb-img"
-                src="images/demo-spending.webp"
-                width="1200"
-                height="760"
-                fetchpriority="high"
-                alt="Lantern Spending tab showing yearly total, monthly spend bar chart, category list, and top merchants."
-              >
+              <picture id="wb-pic">
+                <source id="wb-src-dark" media="(prefers-color-scheme: dark)" srcset="images/demo-spending-dark.webp">
+                <img
+                  id="wb-img"
+                  src="images/demo-spending-light.webp"
+                  width="1200"
+                  height="760"
+                  fetchpriority="high"
+                  alt="Lantern Spending tab showing yearly total, monthly spend bar chart, category list, and top merchants."
+                >
+              </picture>
             </div>
-            <figcaption class="wb-caption" id="wb-caption">Yearly total against last year, monthly bars, categories as a list or month-by-month grid, and top merchants.</figcaption>
+            <figcaption class="wb-caption" id="wb-caption">Yearly total against last year, monthly bars, categories as a list or by-month grid, and top merchants — click any category, month, or merchant to inspect and edit transactions inline.</figcaption>
           </figure>
         </div>
       </section>
@@ -744,11 +754,15 @@
           </div>
           <div class="spec-row">
             <dt>Save tab</dt>
-            <dd>Automatically catches bank fees, currency conversion fees, and recurring bill jumps. Ask your agent to check your spending for cashback tricks or better-fit credit cards and it adds the math to your checklist.</dd>
+            <dd>Splits savings into <strong>One-time fixes</strong> (bank fees, price jumps, cancelled subs) and <strong>Ongoing habits</strong> (cashback cards, FX workflows, gift cards), plus optional spend-less sliders.</dd>
           </div>
           <div class="spec-row">
             <dt>Receipts</dt>
-            <dd>Matches Amazon orders and Apple receipts to line items, and splits Costco Canada trips into food, household, and clothing while flagging price drops.</dd>
+            <dd>Matches Amazon orders (including split shipments) and auto-categorizes matched items, links Apple receipts, and splits Costco Canada trips into food, household, and clothing while flagging price drops.</dd>
+          </div>
+          <div class="spec-row">
+            <dt>Splits &amp; tags</dt>
+            <dd>Click any charge to set your share (<code>%</code> or <code>$</code>) on shared expenses. Optional expense tagging (<code>Business</code>, <code>Sole Prop</code>, <code>Work</code>, <code>Reimbursable</code>) stays off by default and is customizable in Settings.</dd>
           </div>
           <div class="spec-row">
             <dt>Privacy</dt>
@@ -756,7 +770,7 @@
           </div>
           <div class="spec-row">
             <dt>Stack</dt>
-            <dd>Python 3.10+ stdlib engine with zero pip packages on macOS, React + Vite frontend, MIT license. Households and shared splits are planned next.</dd>
+            <dd>Python 3.10+ stdlib engine with zero pip packages on macOS, React + Vite frontend, MIT license. Full multi-person households are planned next.</dd>
           </div>
         </dl>
       </section>
@@ -776,22 +790,26 @@
   <script>
     const VIEWS = {
       spending: {
-        src: "images/demo-spending.webp",
+        light: "images/demo-spending-light.webp",
+        dark: "images/demo-spending-dark.webp",
         alt: "Lantern Spending tab showing yearly total, monthly spend bar chart, category list, and top merchants.",
-        caption: "Yearly total against last year, monthly bars, categories as a list or month-by-month grid, and top merchants."
+        caption: "Yearly total against last year, monthly bars, categories as a list or by-month grid, and top merchants — click any category, month, or merchant to inspect and edit transactions inline."
       },
       save: {
-        src: "images/demo-save.webp",
-        alt: "Lantern Save tab showing open savings checklist, bank fees, price jumps, and Spend smarter cashback ideas.",
-        caption: "Open savings checklist for bank fees, price jumps, and subscriptions, plus data-driven cashback and card tips."
+        light: "images/demo-save-light.webp",
+        dark: "images/demo-save-dark.webp",
+        alt: "Lantern Save tab split into One-time fixes, Ongoing habits, and Spend less sliders.",
+        caption: "One-time fixes for bank fees, price jumps, and subscriptions, separated from ongoing habits like card routing and gift cards, plus spend-less sliders."
       },
       transactions: {
-        src: "images/demo-transactions.webp",
-        alt: "Lantern Transactions tab with search, category picker, and optional business expense tags.",
-        caption: "Search every charge, fix a category once so it sticks across rebuilds, and tag business expenses for export."
+        light: "images/demo-transactions-light.webp",
+        dark: "images/demo-transactions-dark.webp",
+        alt: "Lantern Transactions tab with search, category picker, optional Business expense tags, and 50% shared expense split.",
+        caption: "Search every charge, fix a category once so it sticks across rebuilds, set your share on split expenses, and tag business or work expenses for CSV export."
       },
       plan: {
-        src: "images/demo-plan.webp",
+        light: "images/demo-plan-light.webp",
+        dark: "images/demo-plan-dark.webp",
         alt: "Lantern Plan tab comparing monthly income against rent, card target, tax set-aside, and key dates.",
         caption: "Monthly income against rent, card budget, and tax set-aside, alongside your own key dates and account notes."
       }
@@ -799,8 +817,10 @@
 
     const tabs = Array.from(document.querySelectorAll(".wb-tab"));
     const img = document.getElementById("wb-img");
+    const srcDark = document.getElementById("wb-src-dark");
     const caption = document.getElementById("wb-caption");
     const panel = document.getElementById("wb-panel");
+    const darkMq = window.matchMedia("(prefers-color-scheme: dark)");
     let swapTimer = null;
 
     function selectTab(key, focusTab) {
@@ -814,21 +834,20 @@
       }
       panel.setAttribute("aria-labelledby", "tab-" + key);
       caption.textContent = view.caption;
-      if (img.getAttribute("src") === view.src) return;
+      if (img.getAttribute("src") === view.light) return;
       clearTimeout(swapTimer);
       img.classList.add("is-swapping");
-      const next = new Image();
-      next.onload = () => {
-        img.src = view.src;
+      const activeUrl = darkMq.matches ? view.dark : view.light;
+      const apply = () => {
+        srcDark.setAttribute("srcset", view.dark);
+        img.src = view.light;
         img.alt = view.alt;
         img.classList.remove("is-swapping");
       };
-      next.src = view.src;
-      swapTimer = setTimeout(() => {
-        img.src = view.src;
-        img.alt = view.alt;
-        img.classList.remove("is-swapping");
-      }, 140);
+      const next = new Image();
+      next.onload = apply;
+      next.src = activeUrl;
+      swapTimer = setTimeout(apply, 140);
     }
 
     for (const tab of tabs) {

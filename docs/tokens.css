@@ -1,10 +1,6 @@
-/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5
- * Hallmark · genre: modern-minimal · macrostructure: Workbench · theme: custom-obsidian-ledger
- * paper: oklch(14.5% 0.006 160) (dark) · accent: oklch(75% 0.165 150) (emerald)
+/* Hallmark · tokens for the Lantern landing page
+ * Light default + adaptive dark mode via prefers-color-scheme, matching Lantern's own UI.
  * display: Mona Sans (roman, extended) · body: IBM Plex Sans · outlier: JetBrains Mono
- * nav: N9 Edge-aligned minimal · footer: Ft2 Inline rule single line · enrichment: real product captures
- * contrast: pass (40–41) · slop: pass (42–45) · honest: pass (46) · chrome: pass (47)
- * tokens: pass (48) · responsive: pass (49) · icons: pass (30) · mobile: pass (34, 49, 50–57)
  */
 
 @font-face {
@@ -17,22 +13,22 @@
 }
 
 :root {
-  color-scheme: dark;
+  color-scheme: light dark;
 
-  /* Colour — deep obsidian-slate paper tinted subtly toward emerald (hue 160) */
-  --color-paper:        oklch(14.5% 0.006 160);
-  --color-surface:      oklch(18.5% 0.007 160);
-  --color-surface-2:    oklch(22.5% 0.008 160);
-  --color-rule:         oklch(27.5% 0.008 160);
-  --color-rule-strong:  oklch(36.0% 0.010 160);
-  --color-muted:        oklch(67.5% 0.008 160);
-  --color-secondary:    oklch(79.0% 0.008 160);
-  --color-ink:          oklch(94.5% 0.006 160);
-  --color-accent:       oklch(75.0% 0.165 150);
-  --color-accent-hover: oklch(81.0% 0.155 150);
-  --color-accent-ink:   oklch(17.5% 0.035 150);
-  --color-accent-tint:  oklch(23.0% 0.032 150);
-  --color-focus:        oklch(79.0% 0.165 150);
+  /* Light palette — warm off-white paper + crisp white cards + emerald accent */
+  --color-paper:        oklch(97.8% 0.004 150);
+  --color-surface:      oklch(99.8% 0.002 150);
+  --color-surface-2:    oklch(95.5% 0.005 150);
+  --color-rule:         oklch(90.0% 0.006 150);
+  --color-rule-strong:  oklch(82.0% 0.008 150);
+  --color-muted:        oklch(50.5% 0.008 155);
+  --color-secondary:    oklch(38.5% 0.008 155);
+  --color-ink:          oklch(17.5% 0.007 155);
+  --color-accent:       oklch(58.5% 0.165 148);
+  --color-accent-hover: oklch(52.5% 0.165 148);
+  --color-accent-ink:   oklch(99.5% 0.002 150);
+  --color-accent-tint:  oklch(94.5% 0.025 148);
+  --color-focus:        oklch(58.5% 0.165 148);
 
   /* Typography — 2+1 discipline (Mona Sans display + IBM Plex Sans body + JetBrains Mono outlier) */
   --font-display: "Mona Sans", -apple-system, BlinkMacSystemFont, sans-serif;
@@ -63,7 +59,7 @@
   --page-max:    68rem;
   --page-gutter: clamp(1rem, 4vw, 2.5rem);
 
-  /* Sharp architectural radii (deliberate contrast with rounded pill aesthetics) */
+  /* Sharp architectural radii */
   --radius-sm: 3px;
   --radius-md: 4px;
 
@@ -82,4 +78,23 @@
   /* Z-index scale */
   --z-base:   1;
   --z-raised: 10;
+}
+
+/* Dark palette — deep obsidian-slate paper tinted subtly toward emerald (hue 160) */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-paper:        oklch(14.5% 0.006 160);
+    --color-surface:      oklch(18.5% 0.007 160);
+    --color-surface-2:    oklch(22.5% 0.008 160);
+    --color-rule:         oklch(27.5% 0.008 160);
+    --color-rule-strong:  oklch(36.0% 0.010 160);
+    --color-muted:        oklch(67.5% 0.008 160);
+    --color-secondary:    oklch(79.0% 0.008 160);
+    --color-ink:          oklch(94.5% 0.006 160);
+    --color-accent:       oklch(75.0% 0.165 150);
+    --color-accent-hover: oklch(81.0% 0.155 150);
+    --color-accent-ink:   oklch(17.5% 0.035 150);
+    --color-accent-tint:  oklch(23.0% 0.032 150);
+    --color-focus:        oklch(79.0% 0.165 150);
+  }
 }

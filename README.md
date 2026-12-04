@@ -1,16 +1,23 @@
-![Lantern - a local spending dashboard, set up by an AI agent from your bank statements](docs/images/overview.png)
+<p align="center"><img src="docs/favicon.svg" width="64" alt="Lantern logo"></p>
 
 # Lantern
 
 A local spending dashboard you set up by handing your bank statements to an AI agent. It reads the CSVs and PDFs your bank already gives you, so there's no bank login to share and no cloud account. Your statements and numbers stay on your machine.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-spending-dark.webp">
+    <img src="docs/images/demo-spending-light.webp" width="960" alt="Lantern Spending tab showing yearly total, monthly spend bar chart, category breakdown, and top merchants">
+  </picture>
+</p>
+
 ## What it shows
 
-- **Spending** - what you spent this year against last, each month, and where it went, as a list or category by month
-- **Save** - subscriptions, price jumps, bank and currency conversion fees, plus your own checklist of things to cut
-- **Transactions** - search everything, fix a category once and it sticks, tag business expenses and export them with the sales tax you can claim back
+- **Spending** - what you spent this year against last, monthly bars, categories as a list or month-by-month grid, and top merchants; click any category, month, or merchant to expand and edit its transactions inline
+- **Save** - split into **One-time fixes** (bank fees, price jumps, cancelled subscriptions) and **Ongoing habits** (cashback cards, FX workflows, gift cards), plus optional spend-less sliders and recurring bills
+- **Transactions** - search everything, fix a category once and it sticks (per-item for receipt-matched orders), set your share (`%` or `$`) on shared expenses, and tag business or work expenses for CSV export
 - **Plan** - income against rent, spending and tax set-aside, with your own key dates and notes
-- **Data** (the gear) - your data folder, what each account loaded, and whether statement totals match
+- **Settings** (the gear) - your data folder, what each account loaded, statement reconciliation, and customizable expense tagging (`Business`, `Sole Prop`, `Work`, `Reimbursable`, or off by default)
 
 ## Set it up with an agent
 
@@ -24,11 +31,11 @@ npm install
 
 Then open the folder in your agent and ask something like:
 
-> set up money for me - my statements are in ~/Downloads/statements
+> set up Lantern for me - my statements are in ~/Downloads/statements
 
 or, if your agent can use a browser:
 
-> set up money for me - I bank with Wealthsimple and have a Capital One card, download the last 12 months
+> set up Lantern for me - I bank with Wealthsimple and have a Capital One card, download the last 12 months
 
 The agent follows [AGENTS.md](AGENTS.md):
 
