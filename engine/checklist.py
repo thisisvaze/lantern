@@ -25,6 +25,22 @@ from datetime import date, timedelta
 from typing import Any
 
 KINDS = {"structural", "subscription", "bill", "banking", "spend"}
+SYMBOLS = {"USD": "$", "CAD": "$", "AUD": "$", "NZD": "$", "EUR": "€", "GBP": "£", "INR": "₹", "JPY": "¥"}
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
+def _money(v: float, currency: str, decimals: int = 0) -> str:
+    sym = SYMBOLS.get(currency)
+    num = f"{abs(v):,.{decimals}f}"
+    sign = "-" if v < 0 else ""
+    return f"{sign}{sym}{num}" if sym else f"{sign}{num} {currency}"
+
+
+def _month(ym: str) -> str:
+    try:
+        return f"{MONTHS[int(ym[5:7]) - 1]} {ym[:4]}"
+    except (ValueError, IndexError):
+        return ym
 
 
 def _slug(s: str) -> str:
@@ -124,7 +140,7 @@ def build(
             "kind": "structural",
             "annualSavings": round(fee),
             "monthlySavings": round(fee / 12, 1),
-            "detail": f"About {currency} {fee:,.0f} in fees on {currency} {amount:,.0f} converted ({len(fx_w)} conversions, {win.label}). Convert in bigger lumps or at a cheaper rate.",
+            "detail": f"About {_money(fee, currency)} in fees on {_money(amount, currency)} converted ({len(fx_w)} conversions, {win.label}). Convert in bigger lumps or at a cheaper rate.",
             "merchant": None,
         }
         return _item(spec, base, vars_)
@@ -151,7 +167,7 @@ def build(
             "kind": "banking",
             "annualSavings": round(total),
             "monthlySavings": round(total / 12, 1),
-            "detail": f"{currency} {total:,.2f} in fees ({len(fees)} charges, {win.label}). A no-fee account would save it.",
+            "detail": f"{_money(total, currency, 2)} in fees ({len(fees)} charges, {win.label}). A no-fee account would save it.",
             "merchant": fees[-1]["merchant"] if fees else None,
             "logo": account,
         }
@@ -178,7 +194,7 @@ def build(
             "kind": "bill",
             "annualSavings": round(diff * 12),
             "monthlySavings": diff,
-            "detail": f"Jumped from {items[0]['amount']:.2f} to {items[-1]['amount']:.2f} a month in {items[-1]['month']}. Ask for the old rate or a promo.",
+            "detail": f"Went from {_money(items[0]['amount'], currency, 2)} to {_money(items[-1]['amount'], currency, 2)} a month by {_month(items[-1]['month'])}. Ask for the old rate or a promo.",
             "merchant": merchant,
         }
         return _item(spec, base, vars_)
@@ -215,7 +231,7 @@ def build(
             "kind": "subscription",
             "annualSavings": annual,
             "monthlySavings": monthly,
-            "detail": f"{len(items)} charges, latest {latest:.2f}.",
+            "detail": f"{len(items)} charges, latest {_money(latest, currency, 2)}.",
             "merchant": merchant,
         }
         return _item(spec, base, vars_)
@@ -303,7 +319,7 @@ def build(
             "kind": "spend",
             "annualSavings": annual,
             "monthlySavings": round(raw_save / 12, 1),
-            "detail": f"{currency} {total:,.0f} across {len(matched)} charges ({top_label}).",
+            "detail": f"{_money(total, currency)} across {len(matched)} charges ({top_label}).",
             "merchant": jump_merchant,
             "category": jump_category,
             "logo": spec.get("logo") or (top_merchants[0] if top_merchants else None),
