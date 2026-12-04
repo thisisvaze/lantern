@@ -76,9 +76,9 @@
 
   --accent: #2563EB;
   --accent-soft: rgba(37, 99, 235, 0.11);
-  --bar: #2563EB;
+  --bar: #525866;
   --bar-muted: #DCE1E9;
-  --bar-active: #2563EB;
+  --bar-active: #0E1014;
 
   --green: #16A34A;
   --green-soft: rgba(22, 163, 74, 0.12);
@@ -139,9 +139,9 @@
 
   --accent: #60A5FA;
   --accent-soft: rgba(96, 165, 250, 0.15);
-  --bar: #60A5FA;
+  --bar: #9CA3B2;
   --bar-muted: #363C4A;
-  --bar-active: #60A5FA;
+  --bar-active: #F3F4F6;
 
   --green: #4ADE80;
   --green-soft: rgba(74, 222, 128, 0.14);
