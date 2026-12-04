@@ -321,153 +321,7 @@
   color: var(--muted);
 }
 
-/* Chart */
-.chart-bars {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 8px;
-  align-items: end;
-  height: 172px;
-  position: relative;
-}
-
-.target-overlay {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 21px;
-  bottom: 22px;
-  pointer-events: none;
-}
-
-.chart-col {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  background: transparent;
-  border: none;
-  padding: 0;
-  position: relative;
-  z-index: 1;
-}
-
-.chart-amt {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--muted);
-  min-height: 15px;
-  transition: color 120ms ease;
-}
-
-.chart-amt.green {
-  color: var(--green);
-}
-
-.chart-col:hover .chart-amt,
-.chart-col.selected .chart-amt {
-  color: var(--ink);
-  font-weight: 740;
-}
-
-.chart-bar-track {
-  width: 100%;
-  flex: 1;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-}
-
-.chart-bar {
-  width: 100%;
-  max-width: 44px;
-  border-radius: 2px 2px 0 0;
-  background: var(--bar-muted);
-  transition: background 120ms ease, height 180ms ease;
-  min-height: 2px;
-}
-
-.chart-col:hover .chart-bar {
-  background: var(--bar);
-}
-
-.chart-col.selected .chart-bar {
-  background: var(--bar-active);
-}
-
-.chart-col.over .chart-bar {
-  background: var(--amber);
-  opacity: 0.8;
-}
-
-.chart-col.over:hover .chart-bar,
-.chart-col.over.selected .chart-bar {
-  opacity: 1;
-}
-
-.chart-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.chart-col.selected .chart-label {
-  color: var(--ink);
-  font-weight: 760;
-}
-
-.target-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  border-top: 1.5px dashed var(--border);
-  pointer-events: none;
-}
-
-.target-tag {
-  position: absolute;
-  right: 0;
-  top: -17px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--muted);
-  background: var(--card);
-  padding-left: 5px;
-}
-
-/* Overview: category rows. The row picks the category; the amount opens its transactions. */
-.cat-row {
-  display: grid;
-  grid-template-columns: 184px 1fr 42px 86px;
-  align-items: center;
-  gap: 12px;
-  padding: 9px 18px;
-  cursor: pointer;
-  transition: background 120ms ease, opacity 120ms ease;
-}
-
-.cat-row:hover,
-.cat-row.picked {
-  background: var(--hover);
-}
-
-.cat-row.dimmed {
-  opacity: 0.5;
-}
-
-.cat-row.dimmed:hover,
-.cat-row.dimmed:focus-within {
-  opacity: 1;
-}
-
-.cat-row:focus-visible {
-  outline: 2px solid var(--ring-color);
-  outline-offset: -2px;
-}
-
+/* Amount that opens its transactions */
 .cat-open {
   position: relative;
   justify-self: end;
@@ -490,7 +344,6 @@
   opacity: 0;
 }
 
-.cat-row:hover .cat-open svg,
 .mx-total:hover .cat-open svg,
 .cat-open:focus-visible svg {
   opacity: 1;
@@ -504,7 +357,7 @@
   color: var(--ink);
 }
 
-/* Trends: category x month grid */
+/* Spending: category x month grid */
 .mx {
   display: grid;
   gap: 2px;
@@ -629,7 +482,7 @@ button.mx-cell:focus-visible {
   color: var(--ink);
 }
 
-/* Trends: headline */
+/* Spending: headline */
 .hero {
   padding: 20px 22px;
 }
@@ -678,21 +531,17 @@ button.mx-cell:focus-visible {
   font-variation-settings: "wdth" 120, "opsz" 32;
 }
 
-.hero-delta {
+.hero-sub {
   margin-top: 5px;
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--ink-2);
+  color: var(--muted);
 }
 
-.hero-delta svg {
+.hero-sub svg {
   display: inline;
   vertical-align: -2px;
   margin-right: 3px;
-}
-
-.hero-delta.green {
-  color: var(--green);
 }
 
 /* Icons & Media Badges */

@@ -10,8 +10,7 @@ import type {
   UserSettings,
   YearFilter,
 } from './types'
-import { OverviewTab } from './components/OverviewTab'
-import { TrendsTab } from './components/TrendsTab'
+import { SpendingTab } from './components/SpendingTab'
 import { SaveTab } from './components/SaveTab'
 import { TransactionsTab } from './components/TransactionsTab'
 import { PlanTab } from './components/PlanTab'
@@ -26,11 +25,17 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 
 type ThemePref = 'system' | 'light' | 'dark'
 
-const VALID_TABS: TabId[] = ['overview', 'trends', 'save', 'transactions', 'plan']
+const NAV_TABS: [TabId, string][] = [
+  ['spending', 'Spending'],
+  ['save', 'Save'],
+  ['transactions', 'Transactions'],
+  ['plan', 'Plan'],
+]
+const VALID_TABS: TabId[] = NAV_TABS.map(([id]) => id)
+const DEFAULT_TAB: TabId = 'spending'
 const MAX_YEAR_TABS = 3
 const TAB_TITLES: Record<TabId, string> = {
-  overview: 'Lantern · Overview',
-  trends: 'Lantern · Trends',
+  spending: 'Lantern · Spending',
   save: 'Lantern · Save',
   transactions: 'Lantern · Transactions',
   plan: 'Lantern · Plan',
@@ -44,12 +49,24 @@ interface RouteState {
   focus?: string
 }
 
+// Overview and Trends were merged into Spending; their old links still open it.
+function isLegacyUrl(): boolean {
+  const params = new URLSearchParams(window.location.search)
+  const rawTab = params.get('tab')
+  return rawTab === 'overview' || rawTab === 'trends' || (!rawTab && (params.has('category') || params.has('month')))
+}
+
 function readRouteFromUrl(): RouteState {
   const params = new URLSearchParams(window.location.search)
-  const rawTab = params.get('tab') as TabId | null
+  const rawTab = params.get('tab')
   const rawYear = params.get('year')
-  const tab: TabId = rawTab && VALID_TABS.includes(rawTab) ? rawTab : 'overview'
-  const year: YearFilter = rawYear && (rawYear === 'all' || /^\d{4}$/.test(rawYear)) ? rawYear : ''
+  const tab: TabId =
+    rawTab === 'overview' || rawTab === 'trends'
+      ? 'spending'
+      : rawTab && VALID_TABS.includes(rawTab as TabId)
+        ? (rawTab as TabId)
+        : DEFAULT_TAB
+  let year: YearFilter = rawYear && (rawYear === 'all' || /^\d{4}$/.test(rawYear)) ? rawYear : ''
 
   const scopeRaw = params.get('scope')
   const scope =
@@ -62,18 +79,22 @@ function readRouteFromUrl(): RouteState {
     month: params.get('month') || undefined,
     scope,
   }
-  return { tab, year, tx, focus: params.get('focus') || undefined }
+
+  let focus = params.get('focus') || undefined
+  if (tab === 'spending') {
+    // An Overview pick (category, month) becomes that category in that month's year
+    focus = focus || tx.category
+    if (!year && tx.month && /^\d{4}-\d{2}$/.test(tx.month)) year = tx.month.slice(0, 4)
+    return { tab, year, tx: {}, focus }
+  }
+  return { tab, year, tx, focus }
 }
 
 function buildUrl(route: RouteState, defaultYear: YearFilter): string {
   const params = new URLSearchParams()
-  if (route.tab !== 'overview') params.set('tab', route.tab)
+  if (route.tab !== DEFAULT_TAB) params.set('tab', route.tab)
   if (route.year && route.year !== defaultYear) params.set('year', route.year)
-  if (route.tab === 'trends' && route.focus) params.set('focus', route.focus)
-  if (route.tab === 'overview') {
-    if (route.tx.category) params.set('category', route.tx.category)
-    if (route.tx.month) params.set('month', route.tx.month)
-  }
+  if (route.tab === 'spending' && route.focus) params.set('focus', route.focus)
   if (route.tab === 'transactions') {
     const q = route.tx.query || route.tx.merchant
     if (q) params.set('q', q)
@@ -112,8 +133,9 @@ export default function App() {
     return (kept.length ? kept : years).map(String)
   }, [data])
   const defaultYear: YearFilter = yearOptions[0] ?? 'all'
-  const year: YearFilter =
-    route.year === 'all' || yearOptions.includes(route.year) ? route.year : data ? defaultYear : route.year
+  // Any year in the data opens (a Spending year column can lead to a short one); only longer ones get a button
+  const knownYear = route.year === 'all' || (data?.years.some((y) => String(y) === route.year) ?? false)
+  const year: YearFilter = knownYear ? route.year : data ? defaultYear : route.year
   const { tab, tx: txFilter, focus } = route
 
   const yearTabs = useMemo(() => {
@@ -143,6 +165,10 @@ export default function App() {
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
   }, [])
+
+  useEffect(() => {
+    if (data && isLegacyUrl()) window.history.replaceState(null, '', buildUrl(route, defaultYear))
+  }, [data, route, defaultYear])
 
   useEffect(() => {
     document.title = TAB_TITLES[tab]
@@ -199,13 +225,13 @@ export default function App() {
     loadData(false)
   }, [loadData])
 
-  // Keyboard shortcuts: 1-5 switch tabs, in nav order
+  // Keyboard shortcuts: 1-4 switch tabs, in nav order
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const tag = (e.target as HTMLElement | null)?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
-      const next = VALID_TABS[Number(e.key) - 1]
+      const next = NAV_TABS[Number(e.key) - 1]?.[0]
       if (next) navigate({ tab: next, year, tx: {} }, { scrollTop: true })
     }
     window.addEventListener('keydown', onKeyDown)
@@ -227,19 +253,13 @@ export default function App() {
     return data.transactions.filter((t) => t.year === yrNum)
   }, [data, year])
 
-  const openSavings = useMemo(() => {
-    if (!data) return { amount: 0, count: 0 }
+  const openSavingsCount = useMemo(() => {
+    if (!data) return 0
     const leakStatus = data.settings.leakStatus || {}
-    let amount = 0
-    let count = 0
-    for (const l of data.leaks) {
+    return data.leaks.filter((l) => {
       const st = leakStatus[l.id] || l.defaultStatus
-      if (st !== 'done' && st !== 'keep') {
-        amount += l.annualSavings
-        count += 1
-      }
-    }
-    return { amount, count }
+      return st !== 'done' && st !== 'keep'
+    }).length
   }, [data])
 
   const handleSelectTab = useCallback(
@@ -260,16 +280,9 @@ export default function App() {
     [navigate, tab, txFilter, focus],
   )
 
-  const handleOverviewSelect = useCallback(
-    (next: { category?: string; month?: string }) => {
-      navigate({ tab: 'overview', year, tx: next }, { replace: true })
-    },
-    [navigate, year],
-  )
-
   const handleChangeFocus = useCallback(
     (next: string, replace = false) => {
-      navigate({ tab: 'trends', year, tx: {}, focus: next === 'all' ? undefined : next }, { replace })
+      navigate({ tab: 'spending', year, tx: {}, focus: next === 'all' ? undefined : next }, { replace })
     },
     [navigate, year],
   )
@@ -414,8 +427,8 @@ export default function App() {
             <Button
               variant="ghost"
               className="h-auto px-0 py-0 gap-2.5 text-[16.5px] font-[840] tracking-[-0.02em] text-foreground font-display hover:bg-transparent hover:opacity-80"
-              onClick={() => navigate({ tab: 'overview', year, tx: {} }, { scrollTop: true })}
-              title="Back to Overview"
+              onClick={() => navigate({ tab: 'spending', year, tx: {} }, { scrollTop: true })}
+              title="Back to Spending"
             >
               <span className="brand-mark" aria-hidden="true">
                 <LanternIcon size={17} />
@@ -429,18 +442,10 @@ export default function App() {
               className="h-full"
             >
               <TabsList variant="line">
-                {(
-                  [
-                    ['overview', 'Overview'],
-                    ['trends', 'Trends'],
-                    ['save', 'Save'],
-                    ['transactions', 'Transactions'],
-                    ['plan', 'Plan'],
-                  ] as [TabId, string][]
-                ).map(([id, label]) => (
+                {NAV_TABS.map(([id, label]) => (
                   <TabsTrigger key={id} value={id} variant="line">
                     {label}
-                    {id === 'save' && openSavings.count > 0 && <span className="nav-dot" />}
+                    {id === 'save' && openSavingsCount > 0 && <span className="nav-dot" />}
                   </TabsTrigger>
                 ))}
               </TabsList>
@@ -516,36 +521,19 @@ export default function App() {
 
         {!data && !error && (
           <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-4 gap-3">
-              <Skeleton className="h-[84px]" />
-              <Skeleton className="h-[84px]" />
-              <Skeleton className="h-[84px]" />
-              <Skeleton className="h-[84px]" />
-            </div>
-            <Skeleton className="h-[220px]" />
+            <Skeleton className="h-[128px]" />
+            <Skeleton className="h-[360px]" />
           </div>
         )}
 
-        {data && tab === 'overview' && (
-          <OverviewTab
-            data={data}
-            year={year}
-            txns={yearTxns}
-            openSavings={openSavings}
-            selection={txFilter}
-            onSelect={handleOverviewSelect}
-            onJumpTx={handleJumpTx}
-            onOpenSave={() => handleSelectTab('save')}
-          />
-        )}
-
-        {data && tab === 'trends' && (
-          <TrendsTab
+        {data && tab === 'spending' && (
+          <SpendingTab
             data={data}
             year={year}
             txns={yearTxns}
             focus={focus || 'all'}
             onChangeFocus={handleChangeFocus}
+            onSelectYear={handleSelectYear}
             onJumpTx={handleJumpTx}
           />
         )}
