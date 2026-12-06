@@ -611,6 +611,42 @@ button.mx-cell:hover {
   color: var(--ink);
 }
 
+/* Spending: categories and merchants sit side by side at one height. The row is as tall as the
+   categories, and never shorter than the eleven top merchants (MAX_MERCHANTS in SpendingTab);
+   a longer list of charges scrolls inside its card. */
+@media (min-width: 48rem) {
+  .pair {
+    align-items: stretch;
+  }
+
+  .pair-fill,
+  .pair-scroll {
+    min-height: 680px;
+  }
+
+  .pair-fill > * {
+    height: 100%;
+  }
+
+  .pair-scroll {
+    position: relative;
+  }
+
+  .pair-scroll > * {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .pair-scroll > * > :last-child {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
 /* Spending: headline */
 .hero {
   padding: 20px 22px;

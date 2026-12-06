@@ -199,38 +199,43 @@ export function SpendingTab({
         onSelectMonth={selectMonth}
         onJumpTx={onJumpTx}
       />
+      {/* Side by side, the two cards are one height: see .pair in styles.css */}
       <section
-        className={`grid grid-cols-1 ${view === 'list' ? 'md:grid-cols-[1.35fr_1fr]' : ''} gap-4 items-start`}
+        className={`grid grid-cols-1 gap-4 ${view === 'list' ? 'md:grid-cols-[1.35fr_1fr] pair' : 'items-start'}`}
       >
-        <Breakdown
-          year={year}
-          txns={txns}
-          monthTxns={monthTxns}
-          activeCategory={activeCategory}
-          activeMonth={activeMonth}
-          view={view}
-          onChangeView={(v) => update({ view: v })}
-          onPickCategory={pickCategory}
-          onSelectYear={onSelectYear}
-          onJumpTx={onJumpTx}
-        />
-        <TopMerchants
-          year={year}
-          txns={activeCategory ? monthTxns.filter((t) => t.category === activeCategory) : monthTxns}
-          allTxns={txns}
-          categories={data.categories}
-          business={data.business}
-          activeCategory={activeCategory}
-          activeMerchant={activeMerchant}
-          activeMonth={activeMonth}
-          onPickMerchant={pickMerchant}
-          onSearchPick={(m) => update({ merchant: m, category: undefined, month: undefined })}
-          onSelectMonth={selectMonth}
-          onJumpTx={onJumpTx}
-          onRecategorize={onRecategorize}
-          onToggleBiz={onToggleBiz}
-          onSetShare={onSetShare}
-        />
+        <div className={`min-w-0 ${view === 'list' ? 'pair-fill' : ''}`}>
+          <Breakdown
+            year={year}
+            txns={txns}
+            monthTxns={monthTxns}
+            activeCategory={activeCategory}
+            activeMonth={activeMonth}
+            view={view}
+            onChangeView={(v) => update({ view: v })}
+            onPickCategory={pickCategory}
+            onSelectYear={onSelectYear}
+            onJumpTx={onJumpTx}
+          />
+        </div>
+        <div className={`min-w-0 ${view === 'list' ? 'pair-scroll' : ''}`}>
+          <TopMerchants
+            year={year}
+            txns={activeCategory ? monthTxns.filter((t) => t.category === activeCategory) : monthTxns}
+            allTxns={txns}
+            categories={data.categories}
+            business={data.business}
+            activeCategory={activeCategory}
+            activeMerchant={activeMerchant}
+            activeMonth={activeMonth}
+            onPickMerchant={pickMerchant}
+            onSearchPick={(m) => update({ merchant: m, category: undefined, month: undefined })}
+            onSelectMonth={selectMonth}
+            onJumpTx={onJumpTx}
+            onRecategorize={onRecategorize}
+            onToggleBiz={onToggleBiz}
+            onSetShare={onSetShare}
+          />
+        </div>
       </section>
     </>
   )
