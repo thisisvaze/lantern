@@ -7,6 +7,7 @@ import { ShareCell } from './TransactionsTab'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -216,12 +217,14 @@ export function SpendingTab({
         <TopMerchants
           year={year}
           txns={activeCategory ? monthTxns.filter((t) => t.category === activeCategory) : monthTxns}
+          allTxns={txns}
           categories={data.categories}
           business={data.business}
           activeCategory={activeCategory}
           activeMerchant={activeMerchant}
           activeMonth={activeMonth}
           onPickMerchant={pickMerchant}
+          onSearchPick={(m) => update({ merchant: m, category: undefined, month: undefined })}
           onSelectMonth={selectMonth}
           onJumpTx={onJumpTx}
           onRecategorize={onRecategorize}
@@ -790,19 +793,36 @@ function MonthGrid({
   )
 }
 
-/* ---------- The biggest merchants for the picked category and month. ---------- */
+/* ---------- The biggest merchants for the picked category and month, and a search for any other. ---------- */
 
 const TX_PREVIEW = 15
+
+function rankMerchants(txns: Transaction[]) {
+  const map = new Map<string, { total: number; count: number; category: string }>()
+  for (const t of txns) {
+    const cur = map.get(t.merchant) || { total: 0, count: 0, category: t.category }
+    cur.total += t.amount
+    cur.count += 1
+    map.set(t.merchant, cur)
+  }
+  return Array.from(map.entries())
+    .map(([merchant, v]) => ({ merchant, ...v }))
+    .filter((m) => m.total > 0)
+    .sort((a, b) => b.total - a.total)
+    .slice(0, MAX_MERCHANTS)
+}
 
 function TopMerchants({
   year,
   txns,
+  allTxns,
   categories,
   business,
   activeCategory,
   activeMerchant,
   activeMonth,
   onPickMerchant,
+  onSearchPick,
   onSelectMonth,
   onJumpTx,
   onRecategorize,
@@ -811,12 +831,16 @@ function TopMerchants({
 }: {
   year: YearFilter
   txns: Transaction[]
+  /** The whole year, for the search: it finds a merchant whatever category or month is picked. */
+  allTxns: Transaction[]
   categories: string[]
   business: FinancePayload['business']
   activeCategory: string | null
   activeMerchant: string | null
   activeMonth: string | null
   onPickMerchant: (merchant: string | null) => void
+  /** Picks a merchant found by search and drops the category and month, so its charges all show. */
+  onSearchPick: (merchant: string) => void
   onSelectMonth: (month: string | null) => void
   onJumpTx: (filter: TxFilterJump) => void
   onRecategorize: (merchant: string, txId: string, category: string, applyToMerchant: boolean) => void
@@ -826,6 +850,8 @@ function TopMerchants({
   const [mode, setMode] = useState<'txns' | 'merchants'>('txns')
   const [showAll, setShowAll] = useState(false)
   const [openShareId, setOpenShareId] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const searching = query.trim().length > 0
 
   const hasFilter = Boolean(activeCategory || activeMonth)
 
@@ -838,22 +864,17 @@ function TopMerchants({
     if (!hasFilter && !activeMerchant) setMode('txns')
   }, [hasFilter, activeMerchant])
 
-  const showTxns = Boolean(activeMerchant) || (hasFilter && mode === 'txns')
+  const showTxns = !searching && (Boolean(activeMerchant) || (hasFilter && mode === 'txns'))
 
   const merchants = useMemo(() => {
-    const map = new Map<string, { total: number; count: number; category: string }>()
-    for (const t of txns) {
-      const cur = map.get(t.merchant) || { total: 0, count: 0, category: t.category }
-      cur.total += t.amount
-      cur.count += 1
-      map.set(t.merchant, cur)
-    }
-    return Array.from(map.entries())
-      .map(([merchant, v]) => ({ merchant, ...v }))
-      .filter((m) => m.total > 0)
-      .sort((a, b) => b.total - a.total)
-      .slice(0, MAX_MERCHANTS)
-  }, [txns])
+    const q = query.trim().toLowerCase()
+    return rankMerchants(q ? allTxns.filter((t) => t.merchant.toLowerCase().includes(q)) : txns)
+  }, [txns, allTxns, query])
+
+  const pickFound = (merchant: string) => {
+    setQuery('')
+    onSearchPick(merchant)
+  }
 
   const filteredTxns = useMemo(() => {
     if (!showTxns) return []
@@ -1068,24 +1089,41 @@ function TopMerchants({
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center gap-2 min-w-0">
-          <CardTitle className="shrink-0">Top merchants</CardTitle>
-          {hasFilter && <CardDescription className="num">{txns.length} txns</CardDescription>}
+        <CardTitle className="shrink-0">{searching ? 'Merchants' : 'Top merchants'}</CardTitle>
+        <div className="flex items-center gap-1.5 min-w-0">
+          <Input
+            type="search"
+            placeholder="Search…"
+            aria-label="Search merchants"
+            className="w-[132px] shrink"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && merchants.length > 0 && searching) {
+                e.preventDefault()
+                pickFound(merchants[0].merchant)
+              } else if (e.key === 'Escape' && query) {
+                e.preventDefault()
+                setQuery('')
+              }
+            }}
+          />
+          {hasFilter && !searching && (
+            <Tabs value={mode} onValueChange={(v) => setMode(v as 'txns' | 'merchants')}>
+              <TabsList>
+                <TabsTrigger value="txns">Txns</TabsTrigger>
+                <TabsTrigger value="merchants">Merchants</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
         </div>
-        {hasFilter ? (
-          <Tabs value={mode} onValueChange={(v) => setMode(v as 'txns' | 'merchants')}>
-            <TabsList>
-              <TabsTrigger value="txns">Txns</TabsTrigger>
-              <TabsTrigger value="merchants">Merchants</TabsTrigger>
-            </TabsList>
-          </Tabs>
-        ) : (
-          <CardDescription className="num">{txns.length} txns</CardDescription>
-        )}
       </CardHeader>
+      {searching && merchants.length === 0 && (
+        <CardContent className="text-[12.5px] text-muted-foreground">No merchant matches “{query.trim()}”.</CardContent>
+      )}
       <div className="divide-y divide-[var(--border-subtle)]">
         {merchants.map((m) => {
-          const pick = () => onPickMerchant(m.merchant)
+          const pick = () => (searching ? pickFound(m.merchant) : onPickMerchant(m.merchant))
           return (
             <div
               key={m.merchant}
@@ -1109,11 +1147,15 @@ function TopMerchants({
                 title={`View ${m.merchant} transactions`}
                 onClick={(e) => {
                   e.stopPropagation()
-                  onJumpTx({
-                    merchant: m.merchant,
-                    category: activeCategory || undefined,
-                    month: activeMonth || undefined,
-                  })
+                  onJumpTx(
+                    searching
+                      ? { merchant: m.merchant }
+                      : {
+                          merchant: m.merchant,
+                          category: activeCategory || undefined,
+                          month: activeMonth || undefined,
+                        },
+                  )
                 }}
                 onKeyDown={(e) => e.stopPropagation()}
               >

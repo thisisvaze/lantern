@@ -17,7 +17,7 @@ A local spending dashboard you set up by handing your bank statements to an AI a
 
 ## What it shows
 
-- **Spending** - what you spent this year against last, monthly bars, categories as a list or month-by-month grid, and top merchants; click any category, month, or merchant to expand and edit its transactions inline
+- **Spending** - what you spent this year against last, monthly bars, categories as a list or month-by-month grid, and top merchants, with a search for any other; click any category, month, or merchant to expand and edit its transactions inline
 - **Save** - split into **One-time fixes** (bank fees, price jumps, cancelled subscriptions) and **Ongoing habits** (cashback cards, FX workflows, gift cards), plus optional spend-less sliders and recurring bills
 - **Transactions** - search everything, fix a category once and it sticks (per-item for receipt-matched orders), set your share (`%` or `$`) on shared expenses, and tag business or work expenses for CSV export
 - **Plan** - income against rent, spending and tax set-aside, with your own key dates and notes
