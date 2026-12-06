@@ -84,7 +84,7 @@ def apply_refunds(txns: list[dict[str, Any]], config: dict[str, Any]) -> dict[st
     for t in txns:
         t["spend"] = 0.0 if t.get("returned") else t["amount"]
     if cfg.get("enabled") is False:
-        return {"applied": 0, "orphaned": 0}
+        return {"applied": 0, "orphaned": 0, "orphanIds": []}
 
     by_merchant: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for t in txns:
@@ -92,6 +92,7 @@ def apply_refunds(txns: list[dict[str, Any]], config: dict[str, Any]) -> dict[st
             by_merchant[_merchant_key(t["merchant"])].append(t)
 
     applied = orphaned = 0
+    orphan_ids: list[str] = []
     for items in by_merchant.values():
         purchases = sorted((t for t in items if t["amount"] > 0), key=lambda t: t["date"], reverse=True)
         for c in sorted((t for t in items if t["amount"] < 0), key=lambda t: t["date"]):
@@ -112,9 +113,10 @@ def apply_refunds(txns: list[dict[str, Any]], config: dict[str, Any]) -> dict[st
             c["tag"] = c.get("tag") or "Refund"
             if left > 0.004 and left == round(-c["amount"], 2):
                 orphaned += 1
+                orphan_ids.append(c["id"])
             else:
                 applied += 1
-    return {"applied": applied, "orphaned": orphaned}
+    return {"applied": applied, "orphaned": orphaned, "orphanIds": orphan_ids}
 
 
 def pair(txns: list[dict[str, Any]], config: dict[str, Any]) -> int:

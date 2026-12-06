@@ -377,6 +377,21 @@ class AmazonEnrichment(unittest.TestCase):
         self.assertEqual(by_amt[23.71]["category"], "Shopping")
 
 
+class LargeCredits(unittest.TestCase):
+    def test_only_credits_with_no_purchase_are_flagged(self):
+        rows = (
+            "date,description,amount\n"
+            "2026-03-01,TV STORE,900.00\n"
+            "2026-03-10,TV STORE,-900.00\n"
+            "2026-04-01,MYSTERY CO,-700.00\n"
+        )
+        report, ok = check(make_data(csv_source(), {"s/a.csv": rows}))
+        self.assertTrue(ok, report)
+        flagged = [line for line in report.splitlines() if "large credit" in line]
+        self.assertEqual(len(flagged), 1, report)
+        self.assertIn("Mystery Co", flagged[0])
+
+
 class Demo(unittest.TestCase):
     def test_demo_is_clean(self):
         report, ok = check(REPO / "examples" / "demo")

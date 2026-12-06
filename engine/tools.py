@@ -250,10 +250,19 @@ def check(data_dir: Path) -> tuple[str, bool]:
                 f"{acct}: most amounts are negative; the sign option is probably flipped"
             )
 
-    credits = [t for t in txns if t["amount"] <= -500]
+    # A credit already matched to the purchase it refunds needs no second look
+    orphans = set((payload.get("refunds") or {}).get("orphanIds") or [])
+    credits = [
+        t
+        for t in txns
+        if t["amount"] <= -500
+        and not t.get("returned")
+        and (t["id"] in orphans or t.get("spend", t["amount"]) < 0)
+    ]
     for t in credits[:10]:
         notes.append(
-            f"large credit {t['date']} {t['account']} {t['merchant']} {t['amount']:.2f}: a refund, or income/transfer that should be excluded?"
+            f"large credit {t['date']} {t['account']} {t['merchant']} {t['amount']:.2f} matches no purchase: "
+            "a refund for something bought earlier or on another card, or income/transfer that should be excluded?"
         )
 
     seen: dict[tuple, set[str]] = defaultdict(set)
