@@ -56,15 +56,13 @@ Full reference: [docs/config.md](docs/config.md).
 
 7. **Categories**: `check` lists the biggest uncategorized merchants. Add keywords for chains to `rules.json` (`categories`, and `normalize` to merge spellings), and one-offs to `merchant-categories.json` as `{"Merchant": {"category": "Dining", "what": "ramen bar", "source": "web", "confidence": "high"}}`. Categories must be one of the names in `engine/rules_default.json` `categoryOrder` (or ones the person adds in `rules.json`). Look up only businesses, never people, and say which ones you guessed.
 
-8. **Trips**: `python3 -m engine trips` lists the trips found in the statements, what each cost, and the travel bookings charged outside any trip. Ask the person what the trips were, then add them to `trips.items` with a name and dates, and a `bookings` entry for each flight or stay they can place ([docs/config.md](docs/config.md#trips)). Leave the bookings nobody can place: the Trips tab lists them with a menu to pick the trip. If you name a trip from its merchants, say that you did.
+8. **Profile and plan**: fill `profile`, `spending` (rent paid outside the cards, a monthly target), `plan` (income lines with currency, `fxRates`, rent, card budget, tax set-aside) and `business` if self-employed. Leave `keyDates`, `notes` and checklist `items` empty unless the person gives you real ones; don't invent advice. When the person asks for savings, cashback, or credit card suggestions, see [Credit card & rewards suggestions](#credit-card--rewards-suggestions) below.
 
-9. **Profile and plan**: fill `profile`, `spending` (rent paid outside the cards, a monthly target), `plan` (income lines with currency, `fxRates`, rent, card budget, tax set-aside) and `business` if self-employed. Leave `keyDates`, `notes` and checklist `items` empty unless the person gives you real ones; don't invent advice. When the person asks for savings, cashback, or credit card suggestions, see [Credit card & rewards suggestions](#credit-card--rewards-suggestions) below.
-
-10. **Run it**: `./start.sh` (or `npm run dev`) and open http://127.0.0.1:5190. Tell the person what's loaded (accounts, months, statements reconciled) and anything you couldn't do.
+9. **Run it**: `./start.sh` (or `npm run dev`) and open http://127.0.0.1:5190. Tell the person what's loaded (accounts, months, statements reconciled) and anything you couldn't do.
 
 ## Refreshing
 
-Download the new months into the same folders, then `python3 -m engine check` (the dashboard's Refresh button runs the same build). New files are picked up by the existing globs; only add a source for a new account. `python3 -m engine trips` shows any new trip or booking to name or place.
+Download the new months into the same folders, then `python3 -m engine check` (the dashboard's Refresh button runs the same build). New files are picked up by the existing globs; only add a source for a new account.
 
 ## Credit card & rewards suggestions
 
@@ -85,7 +83,7 @@ Only run this when the person asks (never pitch cards unprompted):
 
 ## Working on the code
 
-- `engine/` (Python 3.10+, standard library only): `build.py` runs sources -> `enrich.py` -> add-ons -> learned categories -> UI overrides -> `returns.py` -> `trips.py` -> `recurring.py` -> `checklist.py`, and writes `<data>/.lantern/cache.json`. `rules.py` cleans merchant names and picks categories.
+- `engine/` (Python 3.10+, standard library only): `build.py` runs sources -> `enrich.py` -> add-ons -> learned categories -> UI overrides -> `recurring.py` -> `checklist.py`, and writes `<data>/.lantern/cache.json`. `rules.py` cleans merchant names and picks categories.
 - `src/` (React + Vite + Tailwind): reads `GET /api/finance` (contract in `src/types.ts`). `server/apiPlugin.ts` serves it and runs the engine.
 - Transaction ids (`engine/core.py` `make_id`) key every category and business override people make. Don't change how an existing importer builds ids.
 - Before a PR: `npx tsc -b`, `python3 -m unittest discover tests` (made-up data only), and regenerate the demo with `python3 examples/make_demo.py` if you changed its shape. Don't commit `engine/bin/`, `.lantern/` or `lantern.local.json`.

@@ -61,15 +61,6 @@ Everything below lives in the data folder. Only `lantern.config.json` is require
     "minAmount": 20
   },
 
-  "trips": {
-    "auto": true,                         // find trips in the statements (see Trips below)
-    "gapDays": 3,                         // quiet days allowed inside one trip
-    "minDays": 2,                         // shortest trip worth listing
-    "bookAheadDays": 0,                   // above 0: guess that a booking is for the next trip starting this soon
-    "skip": [],                           // start dates of found trips to hide, e.g. "2026-06-02"
-    "items": []                           // trips you name yourself
-  },
-
   "spending": {
     "monthlyRent": 0,                     // rent paid outside the cards, shown next to spending
     "monthlySpendTarget": 0,              // compared with your monthly spending without travel, under the Spending total
@@ -96,30 +87,7 @@ Everything below lives in the data folder. Only `lantern.config.json` is require
 }
 ```
 
-Edits made in the dashboard (categories, checklist status, plan numbers, which trip a charge belongs to) are saved to `.lantern/settings.json` and win over the config.
-
-### Trips
-
-The Trips tab adds up each trip: what was booked for it and everything spent while away. A trip is a date range.
-
-- **Found in the statements.** A run of days with charges that only happen away from home becomes a trip: a foreign currency (not on bills, shopping or anything that looks like an online order), or travel spending that isn't a booking, such as transit taps and park fees. It takes at least `minDays` days and three such charges. Cards that don't report the original currency give less to go on, so trips in the home currency often need an entry in `items`.
-- **Named in the config.** An entry in `items` sets the dates and the name, and replaces any found trip it overlaps. A trip that starts after today shows as upcoming.
-- **What counts.** Every purchase dated inside the trip, except `Bills & Subs` and `Fees & Banking`. Statements show the day a charge posted, so a purchase from the day before leaving can land inside.
-- **Bookings.** Flights, trains, car rental, visas, hotels and rentals (Travel charges matching `tripBookings` in the rules) are usually charged weeks or months ahead, and a statement doesn't say which trip a flight was for. So a booking charged outside every trip is listed under "Bookings not on a trip" until someone places it: in the dashboard, with the luggage menu on the row, or in the trip's `bookings` list. Set `bookAheadDays` to have them go to the next trip starting within that many days instead; that is a guess when trips are close together.
-
-```json
-{
-  "name": "Lisbon",
-  "start": "2026-05-02",
-  "end": "2026-05-09",
-  "bookings": [
-    { "merchant": "TAP Air Portugal", "from": "2026-02-01", "to": "2026-02-10" },
-    { "merchant": "Airbnb", "date": "2026-03-14", "amount": 612.40 }
-  ]
-}
-```
-
-A booking matches on any of `merchant` (the cleaned-up name shown in the dashboard), `date` or `dates`, `from` and `to`, `amount`, or `id`; a plain string is a transaction id. `python3 -m engine trips` prints every trip with its total and the bookings still to place, with their ids.
+Edits made in the dashboard (categories, checklist status, plan numbers) are saved to `.lantern/settings.json` and win over the config.
 
 ### Checklist items
 
@@ -171,10 +139,6 @@ Adds to `engine/rules_default.json`. Your patterns are tried first, your keyword
   "subscriptions": ["Corner Bakery Club"],               // always treat as recurring
   "monthlyBilled": [],                                   // annualize x12 even after one charge
   "notMonthly": [],                                      // never annualize x12 (yearly bills)
-  "tripBookings": {                                      // Travel charges that are bookings for a trip
-    "transport": ["tap air"],                            //   flights, trains, buses, car rental, visas
-    "stay": ["pousada"]                                  //   hotels, rentals, campsites
-  },
   "itemSubscriptions": {                                 // one merchant billing several subscriptions
     "Apple.com/Bill": { "items": [{ "match": "Notion", "name": "Notion", "id": "sub-notion", "billing": "yearly" }] }
   },

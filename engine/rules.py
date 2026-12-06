@@ -69,14 +69,6 @@ def _merge(defaults: dict[str, Any], user: dict[str, Any]) -> dict[str, Any]:
             m for m in user.get(key, []) if m not in defaults.get(key, [])
         ]
 
-    bookings: dict[str, list[str]] = {
-        k: list(v) for k, v in defaults.get("tripBookings", {}).items()
-    }
-    for kind, kws in (user.get("tripBookings") or {}).items():
-        bookings.setdefault(kind, [])
-        bookings[kind].extend(k for k in kws if k not in bookings[kind])
-    out["tripBookings"] = bookings
-
     item_subs: dict[str, Any] = json.loads(
         json.dumps(defaults.get("itemSubscriptions", {}))
     )
@@ -161,12 +153,6 @@ class Rules:
         ]
         self.transaction_notes: list[dict[str, Any]] = d.get("transactionNotes", [])
         self.merchant_domains: dict[str, str] = d.get("merchantDomains", {})
-        trip_bookings = d.get("tripBookings", {})
-        # A hotel named after an airline is still a stay, so stays are tried first
-        self.trip_bookings = [
-            (kind, [k.lower() for k in trip_bookings.get(kind, [])])
-            for kind in ("stay", "transport")
-        ]
 
     @property
     def categories(self) -> list[str]:
@@ -194,14 +180,6 @@ class Rules:
             if any(k in both for k in kws):
                 return cat
         return "Other"
-
-    def booking_kind(self, merchant: str, raw: str) -> str | None:
-        """Return "stay" or "transport" when a travel charge is something booked for a trip."""
-        both = f"{merchant.lower()} {(raw or '').lower()}"
-        for kind, kws in self.trip_bookings:
-            if any(k in both for k in kws):
-                return kind
-        return None
 
     def classify_item(self, item_detail: str | None) -> str | None:
         if not item_detail:

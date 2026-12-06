@@ -15,9 +15,8 @@ import { SpendingTab, type SpendingState } from './components/SpendingTab'
 import { SaveTab } from './components/SaveTab'
 import { TransactionsTab } from './components/TransactionsTab'
 import { PlanTab } from './components/PlanTab'
-import { TripsTab } from './components/TripsTab'
 import { DataTab } from './components/DataTab'
-import { dayLabel, fmtMoney, setMoneyFormat } from './format'
+import { fmtMoney, setMoneyFormat } from './format'
 import { setMerchantDomains, LanternIcon } from './components/Icons'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -33,7 +32,6 @@ type ThemePref = 'system' | 'light' | 'dark'
 const NAV_TABS: [TabId, string][] = [
   ['spending', 'Spending'],
   ['save', 'Save'],
-  ['trips', 'Trips'],
   ['transactions', 'Transactions'],
   ['plan', 'Plan'],
 ]
@@ -43,7 +41,6 @@ const MAX_YEAR_TABS = 3
 const TAB_TITLES: Record<TabId, string> = {
   spending: 'Lantern · Spending',
   save: 'Lantern · Save',
-  trips: 'Lantern · Trips',
   transactions: 'Lantern · Transactions',
   plan: 'Lantern · Plan',
   data: 'Lantern · Data',
@@ -163,11 +160,6 @@ export default function App() {
   const defaultTab: TabId = data?.transactions.length === 0 ? 'data' : 'spending'
   const tab: TabId = route.tab ?? defaultTab
   const { tx: txFilter, view } = route
-  // Trips gets a tab once the statements or the config show one
-  const navTabs = useMemo(
-    () => NAV_TABS.filter(([id]) => id !== 'trips' || (data?.trips?.length ?? 0) > 0),
-    [data],
-  )
 
   const yearTabs = useMemo(() => {
     const shown = yearOptions.slice(0, MAX_YEAR_TABS)
@@ -260,18 +252,18 @@ export default function App() {
     loadData(false)
   }, [loadData])
 
-  // Keyboard shortcuts: number keys switch tabs, in nav order
+  // Keyboard shortcuts: 1-4 switch tabs, in nav order
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const tag = (e.target as HTMLElement | null)?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
-      const next = navTabs[Number(e.key) - 1]?.[0]
+      const next = NAV_TABS[Number(e.key) - 1]?.[0]
       if (next) navigate({ tab: next, year, tx: {} }, { scrollTop: true })
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [navigate, navTabs, year])
+  }, [navigate, year])
 
   const saveSettingsPatch = useCallback(async (patch: Partial<UserSettings>) => {
     if (IS_DEMO) return
@@ -563,36 +555,6 @@ export default function App() {
     [data, saveSettingsPatch],
   )
 
-  const handleSetTrip = useCallback(
-    (txId: string, tripId: string) => {
-      if (!data) return
-      const cur = data.transactions.find((t) => t.id === txId)
-      if (!cur) return
-      const nextTrips = { ...(data.settings.txTrips || {}), [txId]: tripId }
-      const nextTxns = data.transactions.map((t) => {
-        if (t.id !== txId) return t
-        if (tripId === 'none') {
-          const { trip: _t, tripPart: _p, ...rest } = t
-          return rest
-        }
-        return { ...t, trip: tripId, tripPart: t.tripPart ?? ('away' as const) }
-      })
-      setData({
-        ...data,
-        transactions: nextTxns,
-        settings: { ...data.settings, txTrips: nextTrips },
-      })
-      saveSettingsPatch({ txTrips: nextTrips })
-      const trip = data.trips?.find((x) => x.id === tripId)
-      toast(
-        trip
-          ? `${cur.merchant} → ${trip.name || `the ${dayLabel(trip.start, true)} trip`}`
-          : `${cur.merchant} → not a trip`,
-      )
-    },
-    [data, saveSettingsPatch],
-  )
-
   return (
     <TooltipProvider delayDuration={300}>
       <header className="topbar">
@@ -616,7 +578,7 @@ export default function App() {
               className="h-full"
             >
               <TabsList variant="line">
-                {navTabs.map(([id, label]) => (
+                {NAV_TABS.map(([id, label]) => (
                   <TabsTrigger key={id} value={id} variant="line">
                     {label}
                     {id === 'save' && openSavingsCount > 0 && <span className="nav-dot" />}
@@ -745,10 +707,6 @@ export default function App() {
             onUpdateTrim={handleUpdateTrim}
             onJumpTx={handleJumpTx}
           />
-        )}
-
-        {data && tab === 'trips' && (
-          <TripsTab data={spendData!} year={year} onSetTrip={handleSetTrip} />
         )}
 
         {data && tab === 'transactions' && (

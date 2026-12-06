@@ -20,7 +20,7 @@ Last month's statement is usually out within the first few days of the next one.
 
 1. `python3 -m engine check` shows the last month each account has.
 2. Bank logins expire within minutes, so check each bank that is behind and, if it shows a login, ask the person once to log in and wait for their reply. Don't hold a browser open waiting.
-3. Download the missing months into the same folders, then run `check` again. `python3 -m engine trips` shows any new trip or booking to name.
+3. Download the missing months into the same folders, then run `check` again.
 
 ## Recipes
 
