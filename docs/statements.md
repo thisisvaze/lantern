@@ -14,6 +14,14 @@ Agents with browser automation (OpenCode Browse, Claude in Chrome, Playwright wi
 
 Banks change their sites often. If a recipe below is out of date, find the new path, then update this file.
 
+## Every month
+
+Last month's statement is usually out within the first few days of the next one. If your agent can run on a schedule, a job on the 3rd works well:
+
+1. `python3 -m engine check` shows the last month each account has.
+2. Bank logins expire within minutes, so check each bank that is behind and, if it shows a login, ask the person once to log in and wait for their reply. Don't hold a browser open waiting.
+3. Download the missing months into the same folders, then run `check` again. `python3 -m engine trips` shows any new trip or booking to name.
+
 ## Recipes
 
 ### Wealthsimple (Canada)
