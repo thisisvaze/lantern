@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { Check, ChevronDown, ChevronRight, RotateCcw } from 'lucide-react'
 import type { FinancePayload, LeakStatus, Transaction, TxFilterJump, YearFilter } from '../types'
 import { fmtMoney, fmtSigned } from '../format'
+import { ASKS } from '../prompts'
+import { AskAgent } from './AskAgent'
 import { AccountBadge, CategoryBadge, MerchantMark } from './Icons'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -422,6 +424,8 @@ export function SaveTab({ data, year, txns, onUpdateLeakStatus, onUpdateTrim, on
           </div>
         </Card>
       )}
+
+      {!hasHabits && <AskAgent ask={data.leaks.length === 0 ? ASKS.cut : ASKS.cards} />}
 
       <Card>
         <CardHeader>

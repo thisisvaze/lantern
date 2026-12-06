@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, X } from 'lucide-react'
 import type { FinancePayload, Transaction, TxFilterJump, YearFilter } from '../types'
 import { dayLabel, fmtCompact, fmtMoney, monthLabel, monthYearLabel } from '../format'
+import { ASKS } from '../prompts'
+import { AskAgent } from './AskAgent'
 import { CategoryBadge, CategoryIcon, getCategoryColor, MerchantMark } from './Icons'
 import { ShareCell } from './TransactionsTab'
 import { Badge } from '@/components/ui/badge'
@@ -54,6 +56,8 @@ interface Readout {
 }
 
 const MAX_MERCHANTS = 11
+/** Merchants whose charges can show what was bought, once their orders or receipts are matched */
+const RECEIPT_MERCHANTS = new Set(['Amazon', 'Apple.com/Bill'])
 const MONTHS_12 = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12']
 
 // Day-of-year on a leap calendar, so both years are cut at the same day.
@@ -171,6 +175,15 @@ export function SpendingTab({
     }
   }, [txns, data.today])
 
+  // A line to say to the agent about what is on screen: nothing filed, or charges with no items in them
+  const ask = useMemo(() => {
+    if (!activeMerchant) return activeCategory === 'Other' ? ASKS.sort : null
+    if (txns.some((t) => t.merchant === activeMerchant && t.itemDetail)) return null
+    if (RECEIPT_MERCHANTS.has(activeMerchant)) return ASKS.receipts
+    if (activeMerchant === 'Costco' && data.profile.country === 'CA') return ASKS.costco
+    return null
+  }, [txns, activeCategory, activeMerchant, data.profile.country])
+
   if (!range.first || (year !== 'all' && !span)) {
     return (
       <Card>
@@ -237,6 +250,7 @@ export function SpendingTab({
           />
         </div>
       </section>
+      {ask && <AskAgent ask={ask} />}
     </>
   )
 }

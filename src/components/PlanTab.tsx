@@ -1,6 +1,8 @@
 import { useCallback, useMemo } from 'react'
 import type { FinancePayload, IncomeLine, PlanSettings } from '../types'
 import { fmtMoney, fmtNumber } from '../format'
+import { ASKS } from '../prompts'
+import { AskAgent } from './AskAgent'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -207,6 +209,8 @@ export function PlanTab({ data, onUpdatePlan }: Props) {
           </div>
         </CardContent>
       </Card>
+
+      {keyDates.length === 0 && notes.length === 0 && <AskAgent ask={ASKS.plan} />}
 
       {(keyDates.length > 0 || notes.length > 0) && (
         <section className={`grid grid-cols-1 ${bothLists ? 'md:grid-cols-2' : ''} gap-4 items-start`}>

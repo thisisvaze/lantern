@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import type { BusinessConfig, FinancePayload } from '../types'
+import { ASKS } from '../prompts'
+import { AskAgent, AskRow } from './AskAgent'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -26,6 +28,17 @@ export function DataTab({ data, refreshing, onRefresh, onUpdateBusiness }: Props
   const reconciled = data.reconciliations.length
   const badDiffs = data.reconciliations.filter((r) => Math.abs(r.diff) > 0.01).length
   const business = data.business
+  // Costco receipts are a Costco Canada thing
+  const asks = [
+    ASKS.cards,
+    ASKS.cut,
+    ASKS.sort,
+    ASKS.receipts,
+    ...(data.profile.country === 'CA' ? [ASKS.costco] : []),
+    ASKS.plan,
+    ASKS.bank,
+    ASKS.refresh,
+  ]
 
   const [label, setLabel] = useState(business.label)
   const [taxLabel, setTaxLabel] = useState(business.salesTaxLabel || '')
@@ -84,10 +97,8 @@ export function DataTab({ data, refreshing, onRefresh, onUpdateBusiness }: Props
           {empty ? (
             <div className="flex flex-col gap-1">
               <div className="font-semibold text-[13px] text-foreground">No statements yet.</div>
-              <div>
-                Open this repo in your AI agent (Claude Code, Codex, OpenCode, Cursor) and say:{' '}
-                <span className="text-foreground">set up Lantern with my statements in ~/Downloads/statements</span>.
-              </div>
+              <div>Open this repo in your AI agent (Claude Code, Codex, OpenCode, Cursor) and say:</div>
+              <AskAgent ask={ASKS.setup} />
               <div>
                 By hand: follow the README, then run{' '}
                 <code className="font-mono text-[11.5px] text-foreground">python3 -m engine check</code>.
@@ -107,14 +118,29 @@ export function DataTab({ data, refreshing, onRefresh, onUpdateBusiness }: Props
                 )}
                 Updated {data.generatedAt.replace('T', ' ')}
               </div>
-              <div>
-                Add new statements to the data folder and press Refresh. For a new bank or card, ask your agent:
-                "add my &lt;bank&gt; statements to Lantern".
-              </div>
+              <div>Add new statements to the data folder and press Refresh.</div>
             </>
           )}
         </CardContent>
       </Card>
+
+      {!empty && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <CardTitle className="shrink-0">Ask your agent</CardTitle>
+              <CardDescription className="truncate">
+                With this repo open in Claude Code, Codex, OpenCode or Cursor
+              </CardDescription>
+            </div>
+          </CardHeader>
+          <div className="divide-y divide-[var(--border-subtle)]">
+            {asks.map((ask) => (
+              <AskRow key={ask.prompt} ask={ask} />
+            ))}
+          </div>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

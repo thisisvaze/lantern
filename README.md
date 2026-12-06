@@ -52,6 +52,21 @@ The agent follows [AGENTS.md](AGENTS.md):
 
 Next month, ask it to refresh and it drops the new statements into the same folders.
 
+## Ask your agent
+
+Once it's running, there's more it can do. The dashboard shows each of these lines where the feature is still empty, and lists them all behind the gear. Click one to copy it.
+
+| Say | What happens |
+|---|---|
+| find me a credit card that earns more on how i actually spend | Compares cards in your country with your real spending and puts the yearly gain on Save |
+| go through my subscriptions and fees - what can i cut | Walks through your recurring bills and bank fees and puts what you pick on Save |
+| sort out the merchants sitting in Other | Looks up each business and files it under a category |
+| match my Amazon orders and Apple receipts to their charges - i wanna see what i bought | Puts item names on those charges |
+| split my Costco trips by what was in the cart and check for price drops | Splits each Costco charge by department and finds refunds you can still claim (Costco Canada) |
+| put my tax deadlines and account limits on the Plan tab | Adds the dates and numbers you give it under the cash flow model |
+| add another bank or card to Lantern | Gets its statements with you and writes an importer if the bank is new |
+| refresh Lantern - download last month's statements | Gets the new month from each bank and rebuilds |
+
 ## Try it with made-up data
 
 ```sh

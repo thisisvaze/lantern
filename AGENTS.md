@@ -5,6 +5,7 @@ Lantern is a local spending dashboard. The code is in this repo; each person's s
 - **Set it up** for someone: get their statements into a data folder, point sources at them, and get `python3 -m engine check` clean.
 - **Add a bank or card** to an existing setup.
 - **Refresh**: download the newest statements into the same folders, then rebuild.
+- **Answer an ask**. The dashboard shows people lines to paste to you where a feature is still empty, and lists them all behind the gear (`src/prompts.ts`): a better credit card, what to cut, the merchants in "Other", receipts, Costco, dates for the Plan tab. Each has a section or a setup step below.
 - **Change the code** (see "Working on the code" at the end).
 
 ## Ground rules
@@ -76,6 +77,15 @@ Only run this when the person asks (never pitch cards unprompted):
    - Use `type: "static"` when a new card's net savings combine multiple categories or subtract an annual fee (defaults to `cadence: "once"` under **One-time fixes**; set `"cadence": "habit"` for recurring workflows like Norbert's Gambit). State the annual fee and rate assumptions plainly in `detail`.
 5. Rebuild with `python3 -m engine check` so the Save tab updates.
 
+## Subscriptions and fees
+
+Only when the person asks what they can cut:
+
+1. Read `recurringByYear` (the newest year) and `leaks` in `<data>/.lantern/cache.json`: every recurring bill with what it costs a year, plus the price jumps and bank fees the checklist already found.
+2. Show them the list, biggest first, and ask which they would cancel, move to a cheaper plan, or keep. Point out overlaps the data shows, such as two cloud storage plans. Don't tell them to cancel something because of its name.
+3. For each one they pick, add a `subscription` item to `checklist.items`, with `target` set to the cheaper monthly price if they named one ([docs/config.md](docs/config.md)). Bank fees and price jumps appear on their own while `checklist.auto` is on.
+4. Rebuild with `python3 -m engine check` so the Save tab updates.
+
 ## Add-ons
 
 - **receipts** (on by default): matches Amazon orders (`receipts/amazon-orders.json`) and Apple receipts (`receipts/apple-receipts.json`) to charges and shows item names. Formats in [docs/config.md](docs/config.md).
@@ -86,4 +96,5 @@ Only run this when the person asks (never pitch cards unprompted):
 - `engine/` (Python 3.10+, standard library only): `build.py` runs sources -> `enrich.py` -> add-ons -> learned categories -> UI overrides -> `recurring.py` -> `checklist.py`, and writes `<data>/.lantern/cache.json`. `rules.py` cleans merchant names and picks categories.
 - `src/` (React + Vite + Tailwind): reads `GET /api/finance` (contract in `src/types.ts`). `server/apiPlugin.ts` serves it and runs the engine.
 - Transaction ids (`engine/core.py` `make_id`) key every category and business override people make. Don't change how an existing importer builds ids.
+- `src/prompts.ts` holds the lines people can paste to their agent; the README lists the same ones. When you add a workflow here, add its line there, and show it where the feature is empty (`AskAgent`).
 - Before a PR: `npx tsc -b`, `python3 -m unittest discover tests` (made-up data only), and regenerate the demo with `python3 examples/make_demo.py` if you changed its shape. Don't commit `engine/bin/`, `.lantern/` or `lantern.local.json`.
