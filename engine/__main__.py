@@ -3,6 +3,7 @@
 build [--summary]        parse every source and write <data>/.lantern/cache.json
 check                    build, then list problems (unparsed sources, statement mismatches,
                          gaps, flipped signs, uncategorized merchants). Exit 1 on problems.
+trips                    list trips with what each cost, and travel bookings that fit no trip
 inventory [--peek N]     list files in the data folder and which source reads each
 importers                list built-in and custom importers
 init [--currency CAD] [--locale en-CA] [--country CA]
@@ -71,6 +72,12 @@ def main(argv: list[str] | None = None) -> None:
         report, ok = check(data_dir)
         print(report)
         sys.exit(0 if ok else 1)
+
+    if cmd == "trips":
+        from .tools import trips_report
+
+        print(trips_report(data_dir))
+        return
 
     if cmd == "inventory":
         from .tools import inventory

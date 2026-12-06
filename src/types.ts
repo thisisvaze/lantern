@@ -24,7 +24,22 @@ export interface Transaction {
   share?: number
   /** Pre-share spend (after refunds), kept so editing or clearing `share` stays exact. */
   baseSpend?: number
+  /** Id of the trip this charge belongs to. */
+  trip?: string
+  /** What it paid for on the trip. A booking that fits no trip has a part and no `trip`. */
+  tripPart?: 'transport' | 'stay' | 'away'
   source: string
+}
+
+export interface Trip {
+  id: string
+  /** Null for a trip found in the statements that nobody has named yet. */
+  name: string | null
+  start: string
+  end: string
+  /** Found in the statements rather than listed in the config. */
+  auto: boolean
+  upcoming: boolean
 }
 
 export interface RecurringItem {
@@ -118,6 +133,8 @@ export interface UserSettings {
   txCategories: Record<string, string>
   bizOverrides?: Record<string, boolean>
   txShares?: Record<string, number>
+  /** Transaction id -> trip id, or "none" to keep a charge off every trip. */
+  txTrips?: Record<string, string>
   business?: Partial<BusinessConfig>
   leakStatus: Record<string, LeakStatus>
   lifestyleTrim: Record<string, number>
@@ -176,10 +193,11 @@ export interface FinancePayload {
   merchantDomains: Record<string, string>
   keyDates: { title: string; subtitle: string | null; items: KeyDate[] }
   notes: { title: string; subtitle: string | null; items: NoteRow[] }
+  trips?: Trip[]
   settings: UserSettings
 }
 
-export type TabId = 'spending' | 'save' | 'transactions' | 'plan' | 'data'
+export type TabId = 'spending' | 'save' | 'trips' | 'transactions' | 'plan' | 'data'
 /** A four-digit year as a string (e.g. "2026") or "all". */
 export type YearFilter = string
 

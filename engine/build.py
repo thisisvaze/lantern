@@ -9,7 +9,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from . import checklist, enrich, recurring, returns
+from . import checklist, enrich, recurring, returns, trips
 from .config import Paths, deep_merge, load_config, read_json
 from .core import Context
 from .importers import registry
@@ -98,6 +98,7 @@ def settings_payload(config: dict[str, Any], saved: dict[str, Any]) -> dict[str,
         "txCategories": {},
         "bizOverrides": {},
         "txShares": {},
+        "txTrips": {},
         "leakStatus": {},
         "lifestyleTrim": spending.get("lifestyleTrim") or {},
         "plan": config.get("plan") or {},
@@ -157,6 +158,8 @@ def build_payload(data_dir: Path, today: date | None = None) -> dict[str, Any]:
             t["baseSpend"] = t["spend"]
             t["share"] = share
             t["spend"] = round(t["spend"] * share, 2)
+
+    trip_list, trip_stats = trips.build(all_txns, config, rules, settings, today)
 
     # Categories from a typo or an old override still show up in the UI, and `check` flags them
     unknown = sorted({t["category"] for t in all_txns} - set(categories))
@@ -236,6 +239,8 @@ def build_payload(data_dir: Path, today: date | None = None) -> dict[str, Any]:
         "costco": costco_stats,
         "returnsPaired": returns_paired,
         "refunds": refund_stats,
+        "trips": trip_list,
+        "tripStats": trip_stats,
         "settings": settings,
     }
     paths.state.mkdir(parents=True, exist_ok=True)

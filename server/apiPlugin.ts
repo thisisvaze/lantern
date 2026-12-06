@@ -250,6 +250,20 @@ export function financeApiPlugin(): Plugin {
                   }
                 }
               }
+              if (patch.txTrips) {
+                const trips = new Set(((cache.trips || []) as { id: string }[]).map((t) => t.id))
+                const tOv = (cache.settings.txTrips || {}) as Record<string, string>
+                for (const tx of cache.transactions || []) {
+                  const target = tOv[tx.id]
+                  if (target === 'none') {
+                    delete tx.trip
+                    delete tx.tripPart
+                  } else if (target && trips.has(target)) {
+                    tx.trip = target
+                    tx.tripPart = tx.tripPart || 'away'
+                  }
+                }
+              }
               writeAtomic(CACHE_PATH, JSON.stringify(cache))
               res.end(JSON.stringify({ ok: true, settings: cache.settings }))
               return

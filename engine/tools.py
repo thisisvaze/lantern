@@ -274,6 +274,8 @@ def check(data_dir: Path) -> tuple[str, bool]:
             f"same charge on two accounts? {d} {m} {amt:.2f}: {', '.join(sorted(seen[(d, amt, m)]))}"
         )
 
+    problems += (payload.get("tripStats") or {}).get("errors") or []
+
     for cat in payload.get("unknownCategories") or []:
         n = sum(1 for t in txns if t["category"] == cat)
         problems.append(
@@ -309,6 +311,70 @@ def check(data_dir: Path) -> tuple[str, bool]:
             )
         )
     return "\n".join(lines), not problems
+
+
+def trips_report(data_dir: Path) -> str:
+    """Trips as the dashboard will show them, plus travel bookings that fit none, for naming and pinning."""
+    payload = build_payload(data_dir)
+    txns: list[dict[str, Any]] = payload["transactions"]
+    lines: list[str] = []
+    for trip in payload["trips"]:
+        rows = [t for t in txns if t.get("trip") == trip["id"]]
+        parts: dict[str, float] = defaultdict(float)
+        for t in rows:
+            parts[t["tripPart"]] += t["spend"]
+        away: Counter[str] = Counter()
+        for t in rows:
+            if t["tripPart"] == "away":
+                away[t["merchant"]] += t["spend"]
+        name = trip["name"] or "(no name)"
+        flags = ", ".join(
+            f
+            for f in (
+                "auto" if trip["auto"] else "",
+                "upcoming" if trip["upcoming"] else "",
+            )
+            if f
+        )
+        lines.append(
+            f"{trip['start']} → {trip['end']}  {name}  {sum(parts.values()):,.2f}"
+            + (f"  [{flags}]" if flags else "")
+            + f"  id={trip['id']}"
+        )
+        lines.append(
+            f"    transport {parts['transport']:,.2f} · stays {parts['stay']:,.2f} · while away {parts['away']:,.2f}"
+            f" · {len(rows)} charges"
+        )
+        for t in rows:
+            if (
+                t["tripPart"] != "away"
+                and not trip["start"] <= t["date"] <= trip["end"]
+            ):
+                lines.append(
+                    f"    booked {t['date']}  {t['merchant']}  {t['spend']:,.2f}"
+                )
+        if away:
+            lines.append(
+                "    while away: " + ", ".join(m for m, _ in away.most_common(6))
+            )
+    if not payload["trips"]:
+        lines.append(
+            "No trips found. Add them to trips.items in lantern.config.json (docs/config.md)."
+        )
+
+    loose = sorted(
+        (t for t in txns if t.get("tripPart") and not t.get("trip")),
+        key=lambda t: t["date"],
+    )
+    if loose:
+        lines += ["", f"Travel bookings on no trip: {len(loose)}"]
+        lines += [
+            f"  {t['date']}  {t['merchant']:<28} {t['spend']:>10,.2f}  {t['tripPart']}  id={t['id']}"
+            for t in loose
+        ]
+    for e in payload["tripStats"]["errors"]:
+        lines.append(f"PROBLEM: {e}")
+    return "\n".join(lines)
 
 
 def _missing_months(first: str, last: str, have: set[str]) -> list[str]:
