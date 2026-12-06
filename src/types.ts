@@ -118,6 +118,9 @@ export interface UserSettings {
   txCategories: Record<string, string>
   bizOverrides?: Record<string, boolean>
   txShares?: Record<string, number>
+  /** Your share of every charge from a merchant, or in a category, unless the charge has its own. */
+  merchantShares?: Record<string, number>
+  categoryShares?: Record<string, number>
   business?: Partial<BusinessConfig>
   leakStatus: Record<string, LeakStatus>
   lifestyleTrim: Record<string, number>
@@ -178,6 +181,9 @@ export interface FinancePayload {
   notes: { title: string; subtitle: string | null; items: NoteRow[] }
   settings: UserSettings
 }
+
+/** What a share applies to: this charge, every charge from its merchant, or everything in its category. */
+export type ShareScope = 'tx' | 'merchant' | 'category'
 
 export type TabId = 'spending' | 'save' | 'transactions' | 'plan' | 'data'
 /** A four-digit year as a string (e.g. "2026") or "all". */

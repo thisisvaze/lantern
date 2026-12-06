@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, X } from 'lucide-react'
-import type { FinancePayload, Transaction, TxFilterJump, YearFilter } from '../types'
+import type { FinancePayload, ShareScope, Transaction, TxFilterJump, YearFilter } from '../types'
 import { dayLabel, fmtCompact, fmtMoney, monthLabel, monthYearLabel } from '../format'
 import { ASKS } from '../prompts'
 import { AskAgent } from './AskAgent'
 import { CategoryBadge, CategoryIcon, getCategoryColor, MerchantMark } from './Icons'
-import { ShareCell } from './TransactionsTab'
+import { ShareCell } from './ShareCell'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -36,7 +36,7 @@ interface Props {
   onJumpTx: (filter: TxFilterJump) => void
   onRecategorize: (merchant: string, txId: string, category: string, applyToMerchant: boolean) => void
   onToggleBiz: (txId: string) => void
-  onSetShare: (txId: string, share: number | null) => void
+  onSetShare: (txId: string, share: number | null, scope?: ShareScope) => void
 }
 
 /** The year on screen and, when there is enough data, the year before it cut at the same day. */
@@ -237,6 +237,7 @@ export function SpendingTab({
             allTxns={txns}
             categories={data.categories}
             business={data.business}
+            settings={data.settings}
             activeCategory={activeCategory}
             activeMerchant={activeMerchant}
             activeMonth={activeMonth}
@@ -837,6 +838,7 @@ function TopMerchants({
   allTxns,
   categories,
   business,
+  settings,
   activeCategory,
   activeMerchant,
   activeMonth,
@@ -854,6 +856,7 @@ function TopMerchants({
   allTxns: Transaction[]
   categories: string[]
   business: FinancePayload['business']
+  settings: FinancePayload['settings']
   activeCategory: string | null
   activeMerchant: string | null
   activeMonth: string | null
@@ -864,7 +867,7 @@ function TopMerchants({
   onJumpTx: (filter: TxFilterJump) => void
   onRecategorize: (merchant: string, txId: string, category: string, applyToMerchant: boolean) => void
   onToggleBiz: (txId: string) => void
-  onSetShare: (txId: string, share: number | null) => void
+  onSetShare: (txId: string, share: number | null, scope?: ShareScope) => void
 }) {
   const [mode, setMode] = useState<'txns' | 'merchants'>('txns')
   const [showAll, setShowAll] = useState(false)
@@ -1077,10 +1080,11 @@ function TopMerchants({
                     >
                       <ShareCell
                         tx={t}
+                        settings={settings}
                         open={openShareId === t.id}
                         onOpenChange={(isOpen) => setOpenShareId(isOpen ? t.id : null)}
-                        onSetShare={(share) => {
-                          onSetShare(t.id, share)
+                        onSetShare={(share, scope) => {
+                          onSetShare(t.id, share, scope)
                           setOpenShareId(null)
                         }}
                       />

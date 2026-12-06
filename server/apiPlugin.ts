@@ -229,19 +229,24 @@ export function financeApiPlugin(): Plugin {
                   }
                 }
               }
-              if (patch.txShares) {
-                const sOv = (cache.settings.txShares || {}) as Record<string, number>
+              // Your share of a charge: its own, else its merchant's, else its category's (engine/build.py)
+              const sharesTouched =
+                patch.txShares || patch.merchantShares || patch.categoryShares || patch.merchantCategories || patch.txCategories
+              if (sharesTouched) {
+                const saved = (map: unknown, key: string): unknown =>
+                  map && Object.prototype.hasOwnProperty.call(map, key) ? (map as Record<string, unknown>)[key] : undefined
+                const s = cache.settings
                 for (const tx of cache.transactions || []) {
                   const base = tx.baseSpend ?? tx.spend ?? tx.amount
                   if (tx.returned || base <= 0) continue
-                  if (Object.prototype.hasOwnProperty.call(sOv, tx.id)) {
-                    const share = Math.max(0, Math.min(1, Number(sOv[tx.id])))
-                    if (!Number.isNaN(share) && share < 0.9999) {
-                      tx.baseSpend = base
-                      tx.share = share
-                      tx.spend = Math.round(base * share * 100) / 100
-                      continue
-                    }
+                  const raw =
+                    saved(s.txShares, tx.id) ?? saved(s.merchantShares, tx.merchant) ?? saved(s.categoryShares, tx.category)
+                  const share = raw === undefined ? 1 : Math.max(0, Math.min(1, Number(raw)))
+                  if (!Number.isNaN(share) && share < 0.9999) {
+                    tx.baseSpend = base
+                    tx.share = share
+                    tx.spend = Math.round(base * share * 100) / 100
+                    continue
                   }
                   if (tx.baseSpend !== undefined) {
                     tx.spend = tx.baseSpend

@@ -228,6 +228,55 @@ class Shares(unittest.TestCase):
         self.assertEqual(tx["Shared Hotel"]["spend"], 120.0)
 
 
+class ShareRules(unittest.TestCase):
+    ROWS = (
+        "date,description,amount,category\n"
+        "2026-05-01,BULK BARN,100.00,Groceries\n"
+        "2026-05-08,BULK BARN,60.00,Groceries\n"
+        "2026-05-09,BULK BARN,40.00,Groceries\n"
+        "2026-05-10,FRUIT STAND,30.00,Groceries\n"
+        "2026-05-11,NOODLE HOUSE,50.00,Dining\n"
+    )
+
+    def build(self, settings: dict, checklist: dict | None = None):
+        cfg = csv_source()
+        if checklist:
+            cfg["checklist"] = checklist
+        d = make_data(cfg, {"s/a.csv": self.ROWS})
+        (d / ".lantern").mkdir(exist_ok=True)
+        (d / ".lantern" / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
+        p = build_payload(d, today=date(2026, 6, 1))
+        return p, {t["amount"]: t for t in p["transactions"]}
+
+    def test_merchant_then_category_and_a_charge_can_differ(self):
+        first, by_amt = self.build({})
+        saved = {
+            "merchantShares": {"Bulk Barn": 0.5},
+            "categoryShares": {"Groceries": 0.25},
+            # One Bulk Barn run was all mine, another was split three ways
+            "txShares": {by_amt[60.0]["id"]: 1, by_amt[40.0]["id"]: 0.25},
+        }
+        _, tx = self.build(saved)
+        self.assertEqual(tx[100.0]["spend"], 50.0)  # the merchant's share
+        self.assertEqual(tx[100.0]["baseSpend"], 100.0)
+        self.assertEqual(tx[60.0]["spend"], 60.0)  # kept whole on the charge
+        self.assertNotIn("share", tx[60.0])
+        self.assertEqual(tx[40.0]["spend"], 10.0)  # its own share
+        self.assertEqual(tx[30.0]["spend"], 7.5)  # no merchant rule, so the category's
+        self.assertEqual(tx[50.0]["spend"], 50.0)  # nothing applies
+
+    def test_rewards_count_the_whole_charge(self):
+        checklist = {
+            "auto": False,
+            "items": [{"type": "spend", "id": "grocery-card", "title": "Grocery card", "category": "Groceries", "rate": 0.1}],
+        }
+        p, _ = self.build({"categoryShares": {"Groceries": 0.5}}, checklist=checklist)
+        spent = sum(t["spend"] for t in p["transactions"] if t["category"] == "Groceries")
+        self.assertEqual(spent, 115.0)  # half of 230 is yours
+        (item,) = p["leaks"]
+        self.assertEqual(item["annualSavings"], 23)  # 10% of the 230 that went on the card
+
+
 class ChecklistCadence(unittest.TestCase):
     def test_cadence_defaults_and_overrides(self):
         cfg = csv_source()

@@ -98,6 +98,8 @@ def settings_payload(config: dict[str, Any], saved: dict[str, Any]) -> dict[str,
         "txCategories": {},
         "bizOverrides": {},
         "txShares": {},
+        "merchantShares": {},
+        "categoryShares": {},
         "leakStatus": {},
         "lifestyleTrim": spending.get("lifestyleTrim") or {},
         "plan": config.get("plan") or {},
@@ -143,9 +145,17 @@ def build_payload(data_dir: Path, today: date | None = None) -> dict[str, Any]:
     returns_paired = returns.pair(all_txns, config)
     refund_stats = returns.apply_refunds(all_txns, config)
 
+    # Your share of a charge split with someone: set on the charge itself, else for its merchant,
+    # else for its category. A share of 1 on a charge keeps it whole against either rule.
     s_ov = settings.get("txShares") or {}
+    m_sh = settings.get("merchantShares") or {}
+    c_sh = settings.get("categoryShares") or {}
     for t in all_txns:
         raw_share = s_ov.get(t["id"])
+        if raw_share is None:
+            raw_share = m_sh.get(t["merchant"])
+        if raw_share is None:
+            raw_share = c_sh.get(t["category"])
         if raw_share is None or t.get("returned") or t["spend"] <= 0:
             continue
         try:

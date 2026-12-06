@@ -6,6 +6,7 @@ import type {
   FinancePayload,
   LeakStatus,
   PlanSettings,
+  ShareScope,
   TabId,
   TxFilterJump,
   UserSettings,
@@ -17,6 +18,7 @@ import { TransactionsTab } from './components/TransactionsTab'
 import { PlanTab } from './components/PlanTab'
 import { DataTab } from './components/DataTab'
 import { fmtMoney, setMoneyFormat } from './format'
+import { applyShares, shareLabel, WHOLE } from './shares'
 import { setMerchantDomains, LanternIcon } from './components/Icons'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -407,10 +409,12 @@ export default function App() {
         ? data.settings.txCategories || {}
         : { ...(data.settings.txCategories || {}), [txId]: category }
 
-      const nextTxns = data.transactions.map((t) =>
-        (applyToMerchant ? t.merchant === merchant : t.id === txId)
-          ? { ...t, category }
-          : t,
+      // A category can carry a share, so a charge that moves takes the new category's
+      const nextTxns = applyShares(
+        data.transactions.map((t) =>
+          (applyToMerchant ? t.merchant === merchant : t.id === txId) ? { ...t, category } : t,
+        ),
+        data.settings,
       )
       setData({
         ...data,
@@ -508,49 +512,73 @@ export default function App() {
   )
 
   const handleSetShare = useCallback(
-    (txId: string, share: number | null) => {
+    (txId: string, share: number | null, scope: ShareScope = 'tx') => {
       if (!data) return
       const cur = data.transactions.find((t) => t.id === txId)
       if (!cur) return
       const base = cur.baseSpend ?? cur.spend ?? cur.amount
       if (cur.returned || base <= 0) return
 
-      const nextShares = { ...(data.settings.txShares || {}) }
-      const clamped = share === null ? null : Math.max(0, Math.min(1, share))
-      const cleared = clamped === null || clamped >= 0.9999
-      if (cleared) delete nextShares[txId]
-      else nextShares[txId] = clamped
+      const s = data.settings
+      const value = share === null ? 1 : Math.max(0, Math.min(1, share))
+      const whole = value >= WHOLE
+      const patch: Partial<UserSettings> = {}
+      let message: string
 
-      const nextSpend = cleared ? base : Math.round(base * clamped * 100) / 100
-      const nextTxns = data.transactions.map((t) => {
-        if (t.id !== txId) return t
-        if (cleared) {
-          const { share: _s, baseSpend: _b, ...rest } = t
-          return { ...rest, spend: base }
-        }
-        return { ...t, baseSpend: base, share: clamped, spend: nextSpend }
-      })
+      if (scope === 'tx') {
+        const next = { ...(s.txShares || {}) }
+        const ruled = (s.merchantShares?.[cur.merchant] ?? s.categoryShares?.[cur.category] ?? 1) < WHOLE
+        // Whole against a rule has to be said; with no rule it is just the absence of a split
+        if (!whole) next[txId] = value
+        else if (ruled) next[txId] = 1
+        else delete next[txId]
+        patch.txShares = next
+        message = whole
+          ? `${cur.merchant} counts in full`
+          : value === 0
+            ? `${cur.merchant} → 0% (reimbursed)`
+            : `${cur.merchant} → ${shareLabel(value)} (${fmtMoney(Math.round(base * value * 100) / 100, 2)})`
+      } else if (scope === 'merchant') {
+        const next = { ...(s.merchantShares || {}) }
+        if (!whole) next[cur.merchant] = value
+        else if ((s.categoryShares?.[cur.category] ?? 1) < WHOLE) next[cur.merchant] = 1
+        else delete next[cur.merchant]
+        patch.merchantShares = next
+        message = whole ? `${cur.merchant} counts in full` : `Every ${cur.merchant} charge → ${shareLabel(value)}`
+      } else {
+        const next = { ...(s.categoryShares || {}) }
+        if (whole) delete next[cur.category]
+        else next[cur.category] = value
+        patch.categoryShares = next
+        message = whole ? `${cur.category} counts in full` : `All ${cur.category} → ${shareLabel(value)}`
+      }
 
+      const nextSettings = { ...s, ...patch }
       setData({
         ...data,
-        transactions: nextTxns,
-        settings: { ...data.settings, txShares: nextShares },
+        transactions: applyShares(data.transactions, nextSettings),
+        settings: nextSettings,
       })
-      saveSettingsPatch({ txShares: nextShares })
+      saveSettingsPatch(patch)
+      toast(message)
+    },
+    [data, saveSettingsPatch],
+  )
 
-      if (cleared) {
-        toast(`Cleared split for ${cur.merchant}`)
-      } else if (clamped === 0) {
-        toast(`${cur.merchant} → 0% (reimbursed)`)
-      } else {
-        const label =
-          Math.abs(clamped - 1 / 3) < 0.002
-            ? '1/3'
-            : Math.abs(clamped - 2 / 3) < 0.002
-              ? '2/3'
-              : `${Math.round(clamped * 100)}%`
-        toast(`${cur.merchant} → ${label} (${fmtMoney(nextSpend, 2)})`)
-      }
+  const handleClearShareRule = useCallback(
+    (kind: 'merchant' | 'category', name: string) => {
+      if (!data) return
+      const key = kind === 'merchant' ? 'merchantShares' : 'categoryShares'
+      const next = { ...(data.settings[key] || {}) }
+      delete next[name]
+      const nextSettings = { ...data.settings, [key]: next }
+      setData({
+        ...data,
+        transactions: applyShares(data.transactions, nextSettings),
+        settings: nextSettings,
+      })
+      saveSettingsPatch({ [key]: next })
+      toast(`${name} counts in full`)
     },
     [data, saveSettingsPatch],
   )
@@ -732,6 +760,7 @@ export default function App() {
             refreshing={refreshing}
             onRefresh={() => loadData(true)}
             onUpdateBusiness={handleUpdateBusiness}
+            onClearShareRule={handleClearShareRule}
           />
         )}
 

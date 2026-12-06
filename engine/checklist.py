@@ -142,11 +142,16 @@ def build(
 ) -> list[dict[str, Any]]:
     cfg = config.get("checklist") or {}
     win = Window(cfg.get("window", "12m"), txns, today)
-    # Net spending: returned pairs and refunds are already folded into their purchases
+    # What went on the card, with returned pairs and refunds folded into their purchases. A charge
+    # split with someone still earns its rewards and a bill still costs what it costs, so the
+    # checklist counts the whole charge, not your share of it.
+    def charged(t: dict[str, Any]) -> float:
+        return t.get("baseSpend", t.get("spend", t["amount"]))
+
     tx = [
-        {**t, "amount": t.get("spend", t["amount"])}
+        {**t, "amount": charged(t)}
         for t in txns
-        if win.has(t["date"]) and t.get("spend", t["amount"]) != 0
+        if win.has(t["date"]) and charged(t) != 0
     ]
     fx_w = [x for x in fx if win.has(x["date"])]
 

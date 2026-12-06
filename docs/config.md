@@ -87,7 +87,9 @@ Everything below lives in the data folder. Only `lantern.config.json` is require
 }
 ```
 
-Edits made in the dashboard (categories, checklist status, plan numbers) are saved to `.lantern/settings.json` and win over the config.
+Edits made in the dashboard (categories, checklist status, plan numbers, your share of split costs) are saved to `.lantern/settings.json` and win over the config.
+
+Your share of a split cost is set from the amount of any charge: for that charge (`txShares`), for every charge from its merchant (`merchantShares`) or for everything in its category (`categoryShares`). The charge's own share wins, then the merchant's, then the category's. Spending counts your share; the checklist counts the whole charge, since the card earns rewards on all of it.
 
 ### Checklist items
 

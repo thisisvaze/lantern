@@ -69,7 +69,7 @@ Download the new months into the same folders, then `python3 -m engine check` (t
 
 Only run this when the person asks (never pitch cards unprompted):
 
-1. Check their top spend categories, top merchants, and foreign-currency spend in `<data>/.lantern/cache.json` (last 12 months or latest full year, personal spend by default), alongside `profile.country` and the cards already in `sources`.
+1. Check their top spend categories, top merchants, and foreign-currency spend in `<data>/.lantern/cache.json` (last 12 months or latest full year, personal spend by default), alongside `profile.country` and the cards already in `sources`. For a charge split with someone, count the whole charge (`baseSpend`), not their share (`spend`): the card earns on everything put on it. Checklist items do this on their own.
 2. Search current credit cards available in `profile.country` and compare earn rates, foreign-transaction fees, and annual fees against what their current cards earn.
 3. Calculate **net annual savings** (extra rewards or FX savings minus any annual fee). Keep one-time signup bonuses separate from ongoing yearly value so numbers stay honest.
 4. Add data-driven items to `checklist.items` in `lantern.config.json` (see [docs/config.md](docs/config.md)):
